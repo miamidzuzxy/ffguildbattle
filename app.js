@@ -17,7 +17,7 @@ const ST={pending:'Ждёт ответа',accepted:'Принят',declined:'От
 const RN={leader:'Лидер',vice:'Вице-лидер',officer:'Офицер',player:'Игрок'},RK={leader:4,vice:3,officer:2,player:1};
 // Коды стран СНГ: [код, страна, цифр после кода]
 const CC=[['7','Россия',10],['7','Казахстан',10],['996','Кыргызстан',9],['998','Узбекистан',9],['992','Таджикистан',9],['993','Туркменистан',8],['375','Беларусь',9],['374','Армения',8],['994','Азербайджан',9],['995','Грузия',9],['373','Молдова',8],['380','Украина',9]];
-let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},contacts:{},friends:{},chat:[],dm:[]},loaded=new Set(),unsubs=[];
+let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},contacts:{},friends:{},chat:[],dm:[],convs:{}},loaded=new Set(),unsubs=[];
 let contactsMode='',contactsUnsub=null,chatClan='',chatUnsub=null,dmPair='',dmUnsub=null,dmWith='',findG='',findP='',viewP='';
 
 function toast(t){noteEl.textContent=t;noteEl.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>noteEl.style.display='none',3600)}
@@ -45,6 +45,11 @@ const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const digits=s=>String(s||'').replace(/\D/g,'');
 const pairId=(a,b)=>[a,b].sort().join('_');
 const isFriend=id=>S.friends[pairId(uid,id)]?.status==='accepted';
+const isStaff=id=>RK[roleOf(id)]>=2;
+// писать можно друзьям; лидеры, вице-лидеры и офицеры могут писать друг другу
+const canDm=id=>!!id&&id!==uid&&!!S.players[id]&&(isFriend(id)||(myRank()>=2&&isStaff(id)));
+const seenDm=k=>{try{return +localStorage.getItem('dmSeen_'+uid+'_'+k)||0}catch(e){return 0}};
+const unreadDm=()=>Object.entries(S.convs||{}).filter(([k,c])=>c.from!==uid&&c.ts>seenDm(k)).length;
 
 // ===== Телефоны с кодами СНГ =====
 function phoneOk(ccIdx,raw){const c=CC[+ccIdx]||CC[0];let d=digits(raw);
@@ -99,7 +104,7 @@ function render(){
   if(tab==='chat'){seen=Date.now();try{localStorage.setItem(seenKey(),seen)}catch(e){}}
   const ment=S.chat.filter(m=>m.ts>seen&&m.uid!==uid&&mentionsMe(m.text)).length;
   const T=[['clan','Моя гильдия',req]];if(c)T.push(['chat','Чат гильдии',ment]);if(roleOf(uid)==='leader')T.push(['manage','Управление',0]);
-  T.push(['wars','Войны',inc],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
+  T.push(['wars','Войны',inc],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
   if(!T.some(t=>t[0]===tab))tab='clan';
   const V={clan:()=>clanView(c),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),admin:adminView};
   app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+V[tab]();
@@ -171,7 +176,7 @@ function scrollBox(id){const m=document.getElementById(id);if(m)m.scrollTop=m.sc
 function refreshBox(id,html){const m=document.getElementById(id);if(!m)return;const atEnd=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=html;if(atEnd)scrollBox(id)}
 function onChat(){if(tab==='chat'&&document.getElementById('msgs')){refreshBox('msgs',msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!'));try{localStorage.setItem(seenKey(),Date.now())}catch(e){}}
   else if(tab!=='manage'){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('form')))render()}}
-function onDm(){refreshBox('dmmsgs',msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!'))}
+function onDm(){if(dmPair)try{localStorage.setItem('dmSeen_'+uid+'_'+dmPair,Date.now())}catch(e){}refreshBox('dmmsgs',msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!'))}
 function showSugg(input){const box=document.getElementById('sugg');if(!box)return;const m=input.value.slice(0,input.selectionStart).match(/@([^@\n]*)$/);
   if(!m){box.innerHTML='';return}const q=m[1].toLowerCase();const hits=chatPool().filter(id=>id!==uid&&String(S.players[id].nick).toLowerCase().startsWith(q)).slice(0,6);
   box.innerHTML=hits.map(id=>`<button type="button" class="chip" data-a="ment" data-id="${esc(id)}">${ava(S.players[id].ava,S.players[id].nick,'sm')}@${esc(S.players[id].nick)}</button>`).join('')}
@@ -218,8 +223,8 @@ function warsView(c){const all=Object.entries(S.wars).sort((x,y)=>(y[1].ts||0)-(
 
 function topView(c){const rows=Object.entries(S.clans).map(([id,k])=>({id,k,...record(id),m:members(id).length,lv:level(id)})).sort((a,b)=>b.w-a.w||a.l-b.l),ph=canPhones();
   return`<div class="card"><h2>Рейтинг гильдий</h2><p class="mut">Считаются только войны, результат которых подтвердили обе стороны.</p>
-  ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Гильдия</th><th>Ур.</th><th class="r">Состав</th><th class="r">П</th><th class="r">Пр</th>${ph?'<th>Телефон лидера</th>':''}<th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><div class="who2">${framed(r.id,'sm')}<span><b class="name">${esc(r.k.name)}</b><br><span class="mut">ID ${esc(r.k.gid)}</span></span></div></td><td><span class="lv f${r.lv.n}">${r.lv.n}</span></td><td class="r">${r.m}/${MAX}</td><td class="r">${r.w}</td><td class="r">${r.l}</td>
-  ${ph?`<td class="nw">${leaderPhone(r.id)}</td>`:''}<td class="r">${canWar()&&r.id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(r.id)}">Вызвать</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Гильдий пока нет.</div>'}</div>`}
+  ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Гильдия</th><th>Ур.</th><th class="r">Состав</th><th class="r">П</th><th class="r">Пр</th><th>Лидер</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><div class="who2">${framed(r.id,'sm')}<span><b class="name">${esc(r.k.name)}</b><br><span class="mut">ID ${esc(r.k.gid)}</span></span></div></td><td><span class="lv f${r.lv.n}">${r.lv.n}</span></td><td class="r">${r.m}/${MAX}</td><td class="r">${r.w}</td><td class="r">${r.l}</td>
+  <td>${leaderCell(r.k.leader)}</td><td class="r">${canWar()&&r.id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(r.id)}">Вызвать</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Гильдий пока нет.</div>'}</div>`}
 
 // ===== Поиск (с подбором по мере ввода) =====
 function guildCard(id,c){const k=S.clans[id],r=record(id),l=level(id),L=S.players[k.leader],ms=members(id);
@@ -227,8 +232,19 @@ function guildCard(id,c){const k=S.clans[id],r=record(id),l=level(id),L=S.player
   <p class="mut" style="margin:8px 0 0">Лидер: ${L?`<button class="lnk" data-a="viewp" data-id="${esc(k.leader)}">${esc(L.nick)}</button>`:'—'}${canPhones()?` · телефон: ${leaderPhone(id)}`:''}</p>
   <ul class="list">${ms.slice(0,30).map(([pid,p])=>`<li>${ava(p.ava,p.nick,'sm')}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(pid)}">${esc(p.nick)}</button> <span class="role ${roleOf(pid)}">${RN[roleOf(pid)]}</span></span></li>`).join('')}</ul>
   <div class="row end">${!c&&!S.requests[uid]&&ms.length<MAX?`<button class="btn" data-a="joinid" data-id="${esc(id)}">Подать заявку</button>`:''}${canWar()&&c&&id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(id)}">Вызвать на войну</button>`:''}</div></div>`}
-function playerCard(id){const p=S.players[id],cl=clanOf(id),fs_=friendState(id);
-  let btn='';if(id!==uid){btn=fs_==='friend'?`<button class="btn" data-a="dm" data-id="${esc(id)}">Написать</button>`:fs_==='out'?'<span class="mut">Заявка отправлена</span>':fs_==='in'?`<button class="btn" data-a="facc" data-id="${esc(id)}">Принять в друзья</button>`:`<button class="btn cy" data-a="fadd" data-id="${esc(id)}">Добавить в друзья</button>`}
+function pActions(id){if(!id||id===uid||!S.players[id])return'';const fs_=friendState(id),b=[];
+  if(canDm(id))b.push(`<button class="btn" data-a="dm" data-id="${esc(id)}">Написать</button>`);
+  if(fs_==='')b.push(`<button class="btn cy" data-a="fadd" data-id="${esc(id)}">В друзья</button>`);else if(fs_==='out')b.push('<span class="mut">Заявка в друзья отправлена</span>');else if(fs_==='in')b.push(`<button class="btn cy" data-a="facc" data-id="${esc(id)}">Принять в друзья</button>`);
+  return b.join('')}
+function leaderCell(id){const p=S.players[id];if(!p)return'<span class="mut">—</span>';
+  return`<div class="who2">${ava(p.ava,p.nick,'sm')}<button class="lnk name" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button>${canDm(id)?`<button class="btn ghost mini" data-a="dm" data-id="${esc(id)}">Написать</button>`:''}</div>`}
+function profileCard(id){const p=S.players[id],cl=clanOf(id);
+  return`<div class="pcard">${ava(p.ava,p.nick,'xl')}<div class="grow"><h2 class="name" style="margin:0">${esc(p.nick)}</h2><div class="mut">ID ${esc(p.ffId)}</div>
+  <div style="margin-top:6px">${cl?`${badge(cl)} <span class="role ${roleOf(id)}">${RN[roleOf(id)]}</span>`:'<span class="mut">без гильдии</span>'}</div>
+  ${id!==uid&&!canDm(id)?'<p class="mut" style="margin:6px 0 0">Написать можно друзьям. Лидеры, вице-лидеры и офицеры могут писать друг другу.</p>':''}
+  <div class="row" style="margin-top:10px">${pActions(id)}${cl?`<button class="btn ghost" data-a="openg" data-id="${esc(S.clans[cl].gid)}">Гильдия</button>`:''}</div></div></div>`}
+function playerCard(id){const p=S.players[id],cl=clanOf(id);
+  let btn=pActions(id);
   return`<li>${ava(p.ava,p.nick)}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button><br><span class="mut">ID ${esc(p.ffId)} · ${cl?`${esc(clanName(cl))}, ${RN[roleOf(id)]}`:'без гильдии'}</span></span>${btn}</li>`}
 function guildResults(c){if(!findG.trim())return'';const q=findG.trim().toLowerCase(),d=digits(q),num=d&&d===q;
   const ex=num?Object.keys(S.clans).find(id=>S.clans[id].gid===d):'';
@@ -239,7 +255,7 @@ function playerResults(){if(!findP.trim())return'';const q=findP.trim().toLowerC
   const hits=Object.keys(S.players).filter(id=>{const p=S.players[id];return num?p.ffId.startsWith(d):String(p.nick).toLowerCase().includes(q)}).slice(0,30);
   return hits.length?`<ul class="list">${hits.map(playerCard).join('')}</ul>`:'<div class="empty">Никого не нашли.</div>'}
 function findView(c){
-  const pv=viewP&&S.players[viewP]?`<div class="card"><div class="row"><h2 class="grow">Игрок</h2><button class="btn ghost" data-a="closep">✕</button></div><ul class="list">${playerCard(viewP)}</ul></div>`:'';
+  const pv=viewP&&S.players[viewP]?`<div class="card"><div class="row"><h2 class="grow">Профиль игрока</h2><button class="btn ghost" data-a="closep">✕</button></div>${profileCard(viewP)}</div>`:'';
   return`${pv}<div class="grid two"><div class="card"><h2>Поиск гильдии</h2><p class="mut">Начни вводить ID — подберём гильдии по первым цифрам. Или введи часть названия.</p><form data-f="findg" class="row"><input name="q" maxlength="60" placeholder="ID или название" class="grow" value="${esc(findG)}" aria-label="ID или название гильдии" autocomplete="off"></form><div id="gres">${guildResults(c)}</div></div>
   <div class="card"><h2>Поиск игроков</h2><p class="mut">Начни вводить ID или ник.</p><form data-f="findp" class="row"><input name="q" maxlength="50" placeholder="ID или ник" class="grow" value="${esc(findP)}" aria-label="ID или ник игрока" autocomplete="off"></form><div id="pres">${playerResults()}</div></div></div>`}
 
@@ -247,11 +263,14 @@ function findView(c){
 function friendsView(){const all=Object.entries(S.friends).map(([k,f])=>({k,f,o:f.users.find(x=>x!==uid)})).filter(x=>S.players[x.o]);
   const inc=all.filter(x=>x.f.status==='pending'&&x.f.from!==uid),out=all.filter(x=>x.f.status==='pending'&&x.f.from===uid),fr=all.filter(x=>x.f.status==='accepted');
   const li=(x,b)=>{const p=S.players[x.o],cl=clanOf(x.o);return`<li>${ava(p.ava,p.nick)}<span class="grow"><b>${esc(p.nick)}</b><br><span class="mut">ID ${esc(p.ffId)} · ${cl?esc(clanName(cl)):'без гильдии'}</span></span>${b}</li>`};
-  const d=dmWith&&S.players[dmWith]&&isFriend(dmWith)?S.players[dmWith]:null;
+  const d=canDm(dmWith)?S.players[dmWith]:null;
   const dm=d?`<div class="card chat"><div class="row"><div class="who2 grow">${ava(d.ava,d.nick)}<h2 style="margin:0">${esc(d.nick)}</h2></div><button class="btn ghost" data-a="closedm">✕</button></div><p class="mut">Личная переписка — видите только вы двое.</p>
     <div class="msgs" id="dmmsgs">${msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!')}</div>
     <form data-f="dm" class="row"><input name="text" maxlength="500" required autocomplete="off" placeholder="Сообщение…" class="grow" aria-label="Сообщение другу"><button class="btn">Отправить</button></form></div>`:'';
-  return`${dm}<div class="grid two"><div class="card"><h2>Друзья</h2>${fr.length?`<ul class="list">${fr.map(x=>li(x,`<button class="btn" data-a="dm" data-id="${esc(x.o)}">Написать</button><button class="btn ghost" data-a="fdel" data-id="${esc(x.o)}">Удалить</button>`)).join('')}</ul>`:'<div class="empty">Пока никого. Найди игроков на вкладке «Поиск».</div>'}</div>
+  const convs=Object.entries(S.convs||{}).sort((a,b)=>b[1].ts-a[1].ts).map(([k,c])=>({k,c,o:(c.users||[]).find(x=>x!==uid)})).filter(x=>S.players[x.o]);
+  const cv=convs.length?`<div class="card" style="margin-bottom:16px"><h2>Сообщения</h2><ul class="list">${convs.map(x=>{const p=S.players[x.o],nw=x.c.from!==uid&&x.c.ts>seenDm(x.k);
+    return`<li${nw?' class="unread"':''}>${ava(p.ava,p.nick)}<span class="grow"><b class="name">${esc(p.nick)}</b>${nw?' <span class="n">новое</span>':''}<br><span class="mut">${x.c.from===uid?'Ты: ':''}${esc(x.c.last)} · ${hm(x.c.ts)}</span></span>${canDm(x.o)?`<button class="btn" data-a="dm" data-id="${esc(x.o)}">Открыть</button>`:''}</li>`}).join('')}</ul></div>`:'';
+  return`${dm}${cv}<div class="grid two"><div class="card"><h2>Друзья</h2>${fr.length?`<ul class="list">${fr.map(x=>li(x,`<button class="btn" data-a="dm" data-id="${esc(x.o)}">Написать</button><button class="btn ghost" data-a="fdel" data-id="${esc(x.o)}">Удалить</button>`)).join('')}</ul>`:'<div class="empty">Пока никого. Найди игроков на вкладке «Поиск».</div>'}</div>
   <div class="card"><h2>Заявки в друзья</h2>${inc.length?`<ul class="list">${inc.map(x=>li(x,`<button class="btn" data-a="facc" data-id="${esc(x.o)}">Принять</button><button class="btn ghost" data-a="fdel" data-id="${esc(x.o)}">✕</button>`)).join('')}</ul>`:'<div class="empty">Новых заявок нет.</div>'}
   ${out.length?`<h3>Отправленные</h3><ul class="list">${out.map(x=>li(x,`<button class="btn ghost" data-a="fdel" data-id="${esc(x.o)}">Отменить</button>`)).join('')}</ul>`:''}</div></div>`}
 
@@ -342,7 +361,7 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
       await put('players/'+hit[0],{clan:myClan(),role:below(roleOf(uid)).includes(d.role)?d.role:'player'},true);if(S.requests[hit[0]])await del('requests/'+hit[0]);toast(hit[1].nick+' добавлен в состав')}
     else if(k==='war'){if(!canWar())throw'Нет прав';await put('wars/'+nid(),{a:myClan(),b:d.b,mode:d.mode,bo:d.bo,when:d.when||'',msg:(d.msg||'').trim(),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов отправлен!')}
     else if(k==='chat'){ok=false;const text=(d.text||'').trim();if(text){await db.collection('chats/'+myClan()+'/msgs').add({uid,nick:me().nick,text,ts:Date.now()});f.reset();document.getElementById('sugg').innerHTML='';f.querySelector('input').focus()}}
-    else if(k==='dm'){ok=false;const text=(d.text||'').trim();if(text&&dmWith){await db.collection('dms/'+pairId(uid,dmWith)+'/msgs').add({uid,text,ts:Date.now()});f.reset();f.querySelector('input').focus()}}
+    else if(k==='dm'){ok=false;const text=(d.text||'').trim();if(text&&dmWith){const pr=pairId(uid,dmWith),ts=Date.now();await db.collection('dms/'+pr+'/msgs').add({uid,text,ts});await db.doc('dms/'+pr).set({users:[uid,dmWith].sort(),last:text.slice(0,80),from:uid,ts});f.reset();f.querySelector('input').focus()}}
   }catch(m){ok=false;if(typeof m==='string'&&er)er.textContent=m;else if(typeof m==='string')toast(m);else if(k==='dm'||k==='chat')toast('Не удалось отправить')}finally{if(b)b.disabled=false}
   if(ok)render();
 });
@@ -356,14 +375,14 @@ function syncSubs(){
   const c=myClan();
   if(c!==chatClan){chatClan=c;if(chatUnsub)chatUnsub();chatUnsub=null;S.chat=[];
     if(c)chatUnsub=db.collection('chats/'+c+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.chat=s.docs.map(d=>d.data());onChat()},()=>{})}
-  const pr=dmWith&&isFriend(dmWith)?pairId(uid,dmWith):'';
+  const pr=canDm(dmWith)?pairId(uid,dmWith):'';
   if(pr!==dmPair){dmPair=pr;if(dmUnsub)dmUnsub();dmUnsub=null;S.dm=[];
     if(pr)dmUnsub=db.collection('dms/'+pr+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.dm=s.docs.map(d=>d.data());onDm()},()=>{})}
 }
 function stopSubs(){unsubs.forEach(f=>f());unsubs=[];[contactsUnsub,chatUnsub,dmUnsub].forEach(f=>f&&f());contactsUnsub=chatUnsub=dmUnsub=null;contactsMode=chatClan=dmPair=''}
 function onData(k,o){S[k]=o;loaded.add(k);const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()}
 auth.onAuthStateChanged(u=>{
-  stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},contacts:{},friends:{},chat:[],dm:[]};findG=findP=viewP=dmWith='';
+  stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},contacts:{},friends:{},chat:[],dm:[],convs:{}};findG=findP=viewP=dmWith='';
   uid=u?u.uid:null;owner=!!(u&&u.email&&ADMIN_EMAILS.includes(u.email.toLowerCase()));
   if(!u){tab='clan';render();return}
   app.innerHTML='<div class="empty">Загружаем данные…</div>';
@@ -371,5 +390,6 @@ auth.onAuthStateChanged(u=>{
   for(const k of ['players','clans','requests','wars'])unsubs.push(db.collection(k).onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(!keep[k]||keep[k](x))o[d.id]=x}onData(k,o)},
     err=>{app.innerHTML='<div class="empty">Не удалось загрузить данные. Обнови страницу.</div>'}));
   unsubs.push(db.collection('friends').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('friends',o)},()=>{}));
+  unsubs.push(db.collection('dms').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('convs',o)},()=>{}));
 });
 }
