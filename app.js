@@ -199,11 +199,13 @@ function playerCard(id){const p=S.players[id],cl=clanOf(id),fs_=friendState(id);
   return`<li>${ava(p.ava,p.nick)}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button><br><span class="mut">ID ${esc(p.ffId)} · ${cl?`${esc(clanName(cl))}, ${RN[roleOf(id)]}`:'без гильдии'}</span></span>${btn}</li>`}
 function findView(c){
   let gres='',pres='';
-  if(findG){const g=digits(findG),hit=S.clans[g]?g:Object.keys(S.clans).find(k=>S.clans[k].gid===g);gres=hit?guildCard(hit,c):`<div class="empty">Гильдия с ID ${esc(g)} не найдена.</div>`}
+  if(findG){const q=findG.trim().toLowerCase(),d=digits(q),ex=d===q?Object.keys(S.clans).find(id=>S.clans[id].gid===d):'';
+    const hits=ex?[ex]:Object.keys(S.clans).filter(id=>{const k=S.clans[id];return(d&&d===q&&String(k.gid).includes(d))||String(k.name).toLowerCase().includes(q)}).slice(0,30);
+    gres=!hits.length?'<div class="empty">Гильдий не нашли.</div>':hits.length===1?guildCard(hits[0],c):`<ul class="list">${hits.map(id=>{const k=S.clans[id];return`<li>${ava(k.ava,k.name)}<span class="grow"><b>${esc(k.name)}</b><br><span class="mut">ID ${esc(k.gid)} · ${members(id).length} в составе</span></span><button class="btn ghost" data-a="openg" data-id="${esc(k.gid)}">Открыть</button></li>`}).join('')}</ul>`}
   if(findP){const q=findP.trim().toLowerCase(),d=digits(q);const hits=Object.keys(S.players).filter(id=>{const p=S.players[id];return(d&&d===q&&p.ffId.includes(d))||String(p.nick).toLowerCase().includes(q)}).slice(0,30);
     pres=hits.length?`<ul class="list">${hits.map(playerCard).join('')}</ul>`:'<div class="empty">Никого не нашли.</div>'}
   const pv=viewP&&S.players[viewP]?`<div class="card"><div class="row"><h2 class="grow">Игрок</h2><button class="btn ghost" data-a="closep">✕</button></div><ul class="list">${playerCard(viewP)}</ul></div>`:'';
-  return`${pv}<div class="grid two"><div class="card"><h2>Поиск гильдии</h2><form data-f="findg" class="row"><input name="q" inputmode="numeric" maxlength="14" required placeholder="ID гильдии" class="grow" value="${esc(findG)}" aria-label="ID гильдии"><button class="btn">Найти</button></form>${gres}</div>
+  return`${pv}<div class="grid two"><div class="card"><h2>Поиск гильдии</h2><form data-f="findg" class="row"><input name="q" maxlength="28" required placeholder="ID или название гильдии" class="grow" value="${esc(findG)}" aria-label="ID или название гильдии"><button class="btn">Найти</button></form>${gres}</div>
   <div class="card"><h2>Поиск игроков</h2><form data-f="findp" class="row"><input name="q" maxlength="24" required placeholder="ID игрока или ник" class="grow" value="${esc(findP)}" aria-label="ID или ник"><button class="btn">Найти</button></form>${pres}</div></div>`}
 
 // ===== Друзья =====
@@ -240,6 +242,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-tab]
   if(a==='logout'){await auth.signOut();return}
   if(a==='viewp'){viewP=id;tab='find';render();window.scrollTo({top:0,behavior:'smooth'});return}
   if(a==='closep'){viewP='';return render()}
+  if(a==='openg'){findG=id;viewP='';return render()}
   if((a==='disband'||a==='kick'||a==='adel'||a==='fdel')&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Точно?';return}
   t.disabled=true;
   try{
