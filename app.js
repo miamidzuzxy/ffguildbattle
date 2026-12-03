@@ -135,10 +135,18 @@ function regView(){return`<div class="card" style="max-width:600px;margin:0 auto
   <p class="mut" style="margin:6px 0 0">Заявку подтвердит лидер, вице-лидер или офицер гильдии.</p></fieldset>
   <div class="err" data-err></div><div class="row end"><button class="btn">Зарегистрироваться</button></div></form></div>`}
 
-function profileView(p){return`<div class="grid two"><div class="card"><h2>Профиль игрока</h2>
+function profileView(p){const c=clanOf(uid),r=roleOf(uid),l=c?level(c):null,since=p.ts?new Date(p.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'—';
+  return`<div class="card phero">${ava(p.ava,p.nick,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
+  <dl class="kv"><dt>ID игрока</dt><dd>${esc(p.ffId)}</dd>
+  <dt>Гильдия</dt><dd>${c?`<span class="who2">${framed(c,'sm')}<span><span class="name">${esc(clanName(c))}</span> <span class="mut">· ID ${esc(gidOf(c))}</span></span></span>`:'<span class="mut">не состоит в гильдии</span>'}</dd>
+  ${c?`<dt>Роль</dt><dd><span class="role ${r}">${RN[r]}</span></dd><dt>Уровень гильдии</dt><dd>${l.n} · ${l.name}</dd>`:''}
+  <dt>На сайте с</dt><dd>${since}</dd><dt>Друзей</dt><dd>${Object.values(S.friends).filter(f=>f.status==='accepted').length}</dd></dl>
+  <div class="bio">${p.bio?esc(p.bio):'<span class="mut">Ты пока ничего не рассказал о себе — заполни «О себе» ниже.</span>'}</div></div></div>
+  <div class="grid two" style="margin-top:16px"><div class="card"><h2>Редактировать профиль</h2>
   <div class="avaedit">${ava(p.ava,p.nick,'lg')}<div><label class="btn ghost file">Загрузить аватарку<input type="file" accept="image/*" data-up="me" hidden></label>
   ${p.ava?'<button class="btn ghost" data-a="avadel">Убрать</button>':''}<p class="mut" style="margin:6px 0 0">Квадратная картинка, лучше лицо или логотип.</p></div></div>
-  <dl class="kv"><dt>Ник</dt><dd>${esc(p.nick)}</dd><dt>ID в Free Fire</dt><dd>${esc(p.ffId)}</dd></dl>
+  <form data-f="bio"><label for="bio">О себе</label><textarea id="bio" name="bio" rows="4" maxlength="300" placeholder="Расскажи о себе: роль в команде, любимые режимы, когда обычно играешь…">${esc(p.bio||'')}</textarea>
+  <div class="err" data-err></div><div class="row end"><button class="btn">Сохранить</button></div></form>
   <p class="mut">Ник и ID нельзя изменить — так никто не сможет выдать себя за другого игрока. Если при регистрации ошибка, напиши администратору сайта.</p></div>
   <div class="card"><h2>Приватность</h2><form data-f="privacy"><label for="pf">Кто может писать мне в личные сообщения</label>
   <select id="pf" name="dmFrom">${PRIV.map(([k,n])=>`<option value="${k}" ${k===(p.dmFrom||'staff')?'selected':''}>${n}</option>`).join('')}</select>
@@ -253,7 +261,7 @@ function pActions(id){if(!id||id===uid||!S.players[id])return'';const fs_=friend
 function leaderCell(id){const p=S.players[id];if(!p)return'<span class="mut">—</span>';
   return`<div class="who2">${ava(p.ava,p.nick,'sm')}<button class="lnk name" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button>${canDm(id)?`<button class="btn ghost mini" data-a="dm" data-id="${esc(id)}">Написать</button>`:''}</div>`}
 function profileCard(id){const p=S.players[id],cl=clanOf(id);
-  return`<div class="pcard">${ava(p.ava,p.nick,'xl')}<div class="grow"><h2 class="name" style="margin:0">${esc(p.nick)}</h2><div class="mut">ID ${esc(p.ffId)}</div>
+  return`<div class="pcard">${ava(p.ava,p.nick,'xl')}<div class="grow"><h2 class="name" style="margin:0">${esc(p.nick)}</h2><div class="mut">ID ${esc(p.ffId)}</div>${p.bio?`<div class="bio">${esc(p.bio)}</div>`:''}
   <div style="margin-top:6px">${cl?`${badge(cl)} <span class="role ${roleOf(id)}">${RN[roleOf(id)]}</span>`:'<span class="mut">без гильдии</span>'}</div>
   ${id!==uid&&!canDm(id)?'<p class="mut" style="margin:6px 0 0">Игрок ограничил, кто может писать ему в личные сообщения.</p>':''}
   <div class="row" style="margin-top:10px">${pActions(id)}${cl?`<button class="btn ghost" data-a="openg" data-id="${esc(S.clans[cl].gid)}">Гильдия</button>`:''}</div></div></div>`}
@@ -377,6 +385,7 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
     else if(k==='add'){const ff=digits(d.ffid),hit=pByFf(ff);if(members(myClan()).length>=MAX)throw`Гильдия заполнена: ${MAX}/${MAX}`;if(!hit)throw'Игрок с ID '+ff+' не зарегистрирован на сайте';if(clanOf(hit[0]))throw'Этот игрок уже состоит в гильдии';
       await put('players/'+hit[0],{clan:myClan(),role:below(roleOf(uid)).includes(d.role)?d.role:'player'},true);if(S.requests[hit[0]])await del('requests/'+hit[0]);toast(hit[1].nick+' добавлен в состав')}
     else if(k==='war'){if(!canWar())throw'Нет прав';await put('wars/'+nid(),{a:myClan(),b:d.b,mode:d.mode,bo:d.bo,when:d.when||'',msg:(d.msg||'').trim(),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов отправлен!')}
+    else if(k==='bio'){const bio=(d.bio||'').trim();if(len(bio)>300)throw'Не больше 300 символов';await put('players/'+uid,{bio},true);toast('Профиль сохранён')}
     else if(k==='privacy'){const m=PRIV.some(([x])=>x===d.dmFrom)?d.dmFrom:'staff';await put('players/'+uid,{dmFrom:m,dmFriends:!!d.dmFriends},true);toast('Настройки приватности сохранены')}
     else if(k==='chat'){ok=false;const text=(d.text||'').trim();if(text){await db.collection('chats/'+myClan()+'/msgs').add({uid,nick:me().nick,text,ts:Date.now()});f.reset();document.getElementById('sugg').innerHTML='';f.querySelector('input').focus()}}
     else if(k==='dm'){ok=false;const text=(d.text||'').trim();if(text&&dmWith){const pr=pairId(uid,dmWith),ts=Date.now();await db.collection('dms/'+pr+'/msgs').add({uid,text,ts});await db.doc('dms/'+pr).set({users:[uid,dmWith].sort(),last:text.slice(0,80),from:uid,ts,['by_'+uid]:true},{merge:true});f.reset();f.querySelector('input').focus()}}
