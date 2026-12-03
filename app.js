@@ -50,9 +50,13 @@ const pByFf=f=>Object.entries(S.players).find(([,p])=>p.ffId===f);
 function record(c){let w=0,l=0;for(const x of Object.values(S.wars)){if(x.status!=='done'||(x.a!==c&&x.b!==c))continue;x.winner===c?w++:l++}return{w,l}}
 function level(c){const r=record(c),xp=r.w*XP_WIN+r.l*XP_LOSS,ov=+S.clans[c]?.lvl||0,n=ov?Math.max(1,Math.min(100,ov)):Math.min(100,1+Math.floor(xp/XP_LVL)),tier=Math.floor((n-1)/5);
   return{n,tier,name:FR_NAMES[tier],xp,curXp:(n-1)*XP_LVL,nextXp:n*XP_LVL,w:r.w,fixed:!!ov}}
-const framed=(c,cls='')=>{const k=S.clans[c],l=level(c),t=`Уровень ${l.n} · рамка «${l.name}»`;
-  if(!FR[l.tier])return`<span class="frame f1" title="${t}">${ava(k?.ava,k?.name,cls)}</span>`;
-  return`<span class="lvf ${cls} t${l.tier}${l.tier>=15?' hi':''}" style="--g:${FR_GLOW[l.tier]}" title="${t}">${ava(k?.ava,k?.name)}<img class="fr" src="${FR[l.tier]}" alt=""><img class="fr shine" src="${FR[l.tier]}" alt="">${l.tier>=10?'<i class="spk"></i>':''}</span>`};
+// Рамка гильдии: выбранная лидером (если открыта по уровню), иначе — самая новая открытая
+const frameTier=c=>{const k=S.clans[c],l=level(c);return Number.isInteger(k?.frame)&&k.frame>=0&&k.frame<=l.tier?k.frame:l.tier};
+const frameBox=(ft,inner,cls,t)=>FR[ft]?`<span class="lvf ${cls} t${ft}${ft>=15?' hi':''}" style="--g:${FR_GLOW[ft]}" title="${t}">${inner}<img class="fr" src="${FR[ft]}" alt=""><img class="fr shine" src="${FR[ft]}" alt="">${ft>=10?'<i class="spk"></i>':''}</span>`:`<span class="frame f1" title="${t}">${inner}</span>`;
+const framed=(c,cls='')=>{const k=S.clans[c],l=level(c),ft=frameTier(c);return frameBox(ft,ava(k?.ava,k?.name,FR[ft]?'':cls),cls,`Уровень ${l.n} · рамка «${FR_NAMES[ft]}»`)};
+function framePicker(c){const l=level(c),cur=frameTier(c),k=S.clans[c];
+  return`<div class="card" style="margin-top:16px"><h2>Рамка гильдии</h2><p class="mut">Открыто рамок: ${l.tier+1} из 20. Новая рамка открывается каждые 5 уровней. Менять рамку может только лидер.</p>
+  <div class="frgrid">${FR_NAMES.map((n,i)=>{const open=i<=l.tier;return`<button class="frpick${i===cur?' on':''}${open?'':' locked'}" ${open?`data-a="pickfr" data-id="${i}"`:'disabled'} title="${esc(n)}${open?'':` — откроется на ур. ${i*5+1}`}">${frameBox(i,ava(k?.ava,k?.name),'lg','')}<span>${esc(n)}</span><small>${open?(i===cur?'✓ Выбрана':'Выбрать'):`🔒 ур. ${i*5+1}`}</small></button>`}).join('')}</div></div>`}
 const badge=c=>`<span class="tag">${S.clans[c]?.ava?`<img src="${esc(S.clans[c].ava)}" alt="">`:''}${esc(clanName(c))}</span>`;
 function fmt(d){if(!d)return'дата не указана';const t=new Date(d);return isNaN(t)?esc(d):t.toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}
 const hm=ts=>new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -237,7 +241,7 @@ function manageView(c){const cl=S.clans[c],ms=members(c).filter(([id])=>id!==uid
   <div class="err" data-err></div><div class="row end"><button class="btn">Сохранить</button></div></form></div>
   <div class="card"><h2>Лидерство</h2>${ms.length?`<form data-f="transfer"><label for="tl">Передать лидерство</label><select id="tl" name="to">${ms.map(([id,p])=>`<option value="${esc(id)}">${esc(p.nick)} · ${RN[roleOf(id)]}</option>`).join('')}</select>
   <p class="mut">Ты станешь вице-лидером. Новый лидер должен будет указать свой телефон.</p><div class="row end"><button class="btn cy">Передать</button></div></form>`:'<div class="empty">В гильдии пока никого, кроме тебя.</div>'}
-  <h3>Опасная зона</h3><p class="mut">Распустить гильдию может только лидер. Нужно подтвердить 3 раза. Все участники выйдут из гильдии.</p><div class="row end"><button class="btn red" data-a="disband">Распустить гильдию</button></div></div></div>`}
+  <h3>Опасная зона</h3><p class="mut">Распустить гильдию может только лидер. Нужно подтвердить 3 раза. Все участники выйдут из гильдии.</p><div class="row end"><button class="btn red" data-a="disband">Распустить гильдию</button></div></div></div>${framePicker(c)}`}
 
 // ===== Войны =====
 function warCard(id,w,c){const mine=c&&(w.a===c||w.b===c),boss=canWar(),other=w.a===c?w.b:w.a;let act='';
@@ -388,6 +392,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-tab]
     else if(a==='fadd'){await put('friends/'+pairId(uid,id),{users:[uid,id].sort(),from:uid,status:'pending',ts:Date.now()});toast('Заявка в друзья отправлена')}
     else if(a==='facc'){await put('friends/'+pairId(uid,id),{status:'accepted'},true);toast('Теперь вы друзья')}
     else if(a==='delmsg'){const [k2,mid]=id.split(':');await db.doc(k2==='chat'?'chats/'+chatClan+'/msgs/'+mid:'dms/'+dmPair+'/msgs/'+mid).delete();toast('Сообщение удалено')}
+    else if(a==='pickfr'){if(roleOf(uid)!=='leader')throw'Рамку меняет только лидер';const i=+id;if(!(i>=0&&i<=level(c).tier))throw'Эта рамка ещё не открыта';await put('clans/'+c,{frame:i},true);toast('Рамка изменена: «'+FR_NAMES[i]+'»')}
     else if(a==='fdel'){await del('friends/'+pairId(uid,id));if(dmWith===id)dmWith=''}
     else if(a==='accept')await put('wars/'+id,{status:'accepted'},true);
     else if(a==='decline')await put('wars/'+id,{status:'declined'},true);
