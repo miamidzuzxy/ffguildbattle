@@ -265,6 +265,7 @@ function checkName(name,max,what){if(!name)throw'Укажи '+what;if(len(name)>
 async function regGuild(d){const name=(d.gname||'').trim(),gid=digits(d.gid),phone=phoneOk(d.cc,d.phone);
   checkName(name,28,'название гильдии');if(!/^\d{10}$/.test(gid))throw'ID гильдии — ровно 10 цифр';
   if(!phone)throw phoneErr(d.cc);
+  if(pByFf(gid))throw'Этот ID уже занят игроком — ID гильдии и игрока не могут совпадать';
   if(S.clans[gid]||Object.values(S.clans).some(k=>k.gid===gid))throw'Гильдия с ID '+gid+' уже зарегистрирована';
   if(!await claim('clans/'+gid,'leader',{name,gid,leader:uid,ts:Date.now()}))throw'Гильдия с ID '+gid+' уже зарегистрирована';
   await put('contacts/'+uid,{phone,gid});await put('players/'+uid,{clan:gid,role:'leader'},true);
@@ -324,6 +325,8 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
   try{
     if(k==='reg'){if(me())throw'Ты уже зарегистрирован';const nick=(d.nick||'').trim(),ff=digits(d.ffid);
       checkName(nick,24,'ник');if(!/^\d{10}$/.test(ff))throw'ID игрока — ровно 10 цифр';
+      if(S.clans[ff]||Object.values(S.clans).some(k=>k.gid===ff))throw'Этот ID уже занят гильдией — ID игрока и гильдии не могут совпадать';
+      if(d.role==='leader'){const g=digits(d.gid);if(g===ff)throw'ID гильдии не может совпадать с твоим ID игрока';if(S.clans[g]||Object.values(S.clans).some(k=>k.gid===g))throw'Гильдия с ID '+g+' уже зарегистрирована';if(pByFf(g))throw'Этот ID гильдии уже занят игроком'}
       if(!await claimPid(ff))throw'Игрок с ID '+ff+' уже зарегистрирован. Если это твой ID — напиши администратору';
       await put('players/'+uid,{nick,ffId:ff,clan:'',role:'',ava:'',ts:Date.now()});
       if(d.role==='leader')await regGuild(d);else if(digits(d.join))try{await sendReq(d.join,d.role)}catch(m){toast(m+'. Подай заявку на вкладке «Моя гильдия»')}
