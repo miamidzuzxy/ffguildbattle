@@ -108,16 +108,16 @@ function render(){
 
 const nickHint='<p class="mut" style="margin:6px 0 0">Можно любые символы: буквы, цифры, эмодзи, спецшрифты.</p>';
 const guildFields=`<label for="gn">Название гильдии</label><input id="gn" name="gname" maxlength="60" required>${nickHint}
-  <label for="gi">ID гильдии в Free Fire</label><input id="gi" name="gid" inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" required placeholder="только цифры">
+  <label for="gi">ID гильдии в Free Fire</label><input id="gi" name="gid" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Ровно 10 цифр" required placeholder="10 цифр">
   <label for="gp">Рабочий номер телефона лидера</label>${phoneRow('gp','')}
   <p class="mut" style="margin:6px 0 0">Номер увидят лидеры, вице-лидеры и офицеры других гильдий — чтобы договариваться о матчах.</p>`;
 function regView(){return`<div class="card" style="max-width:600px;margin:0 auto"><h2>Регистрация</h2>
   <p class="mut">Один ID Free Fire — один аккаунт. <b>Ник и ID после регистрации изменить нельзя</b> — проверь их внимательно.</p>
   <form data-f="reg"><label for="rn">Ник в игре</label><input id="rn" name="nick" maxlength="50" required>${nickHint}
-  <label for="ri">ID игрока в Free Fire</label><input id="ri" name="ffid" inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" required placeholder="только цифры">
+  <label for="ri">ID игрока в Free Fire</label><input id="ri" name="ffid" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Ровно 10 цифр" required placeholder="10 цифр">
   <label>Кем регистрируешься</label><div class="roles">${Object.entries(RN).map(([k,n])=>`<label><input type="radio" name="role" value="${k}" ${k==='player'?'checked':''}>${n}</label>`).join('')}</div>
   <fieldset data-for="leader" disabled><h3>Данные гильдии</h3>${guildFields}</fieldset>
-  <fieldset data-for="member"><label for="rg">ID гильдии, куда вступаешь</label><input id="rg" name="join" inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" placeholder="можно указать позже">
+  <fieldset data-for="member"><label for="rg">ID гильдии, куда вступаешь</label><input id="rg" name="join" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Ровно 10 цифр" placeholder="можно указать позже">
   <p class="mut" style="margin:6px 0 0">Заявку подтвердит лидер, вице-лидер или офицер гильдии.</p></fieldset>
   <div class="err" data-err></div><div class="row end"><button class="btn">Зарегистрироваться</button></div></form></div>`}
 
@@ -130,7 +130,7 @@ function profileView(p){return`<div class="grid two"><div class="card"><h2>Пр�
 function clanView(c){
   if(!c){const r=S.requests[uid];
     return`<div class="grid two"><div class="card"><h2>Вступить в гильдию</h2>${r&&S.clans[r.clan]?`<p>Заявка в ${badge(r.clan)} на роль «${esc(RN[r.role]||'Игрок')}» ждёт подтверждения.</p><div class="row end"><button class="btn ghost" data-a="unreq">Отозвать заявку</button></div>`:
-    `<form data-f="join"><label for="jg">ID гильдии</label><input id="jg" name="join" inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" required>
+    `<form data-f="join"><label for="jg">ID гильдии</label><input id="jg" name="join" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Ровно 10 цифр" required>
     <label for="jr">Желаемая роль</label><select id="jr" name="role">${['player','officer','vice'].map(k=>`<option value="${k}">${RN[k]}</option>`).join('')}</select>
     <div class="err" data-err></div><div class="row end"><button class="btn">Отправить заявку</button></div></form><p class="mut">Не знаешь ID? Найди гильдию на вкладке «Поиск».</p>`}</div>
     <div class="card"><h2>Зарегистрировать гильдию</h2><p class="mut">Ты станешь лидером. Один ID гильдии можно зарегистрировать только один раз.</p>
@@ -147,7 +147,7 @@ function clanView(c){
     ${canKick?`<button class="btn ghost" data-a="kick" data-id="${esc(id)}">Удалить</button>`:''}</li>`}).join('')}</ul>
   ${mr!=='leader'?'<div class="row end"><button class="btn ghost" data-a="leave">Выйти из гильдии</button></div>':''}</div>
   <div class="card"><h2>Добавить в состав</h2>${rk>=2?(ms.length>=MAX?`<div class="empty">Гильдия заполнена: ${MAX}/${MAX}.</div>`:`<p class="mut">Игрок должен быть зарегистрирован на сайте и не состоять в другой гильдии. Мест: ${MAX-ms.length}.</p>
-  <form data-f="add"><label for="af">ID игрока в Free Fire</label><input id="af" name="ffid" inputmode="numeric" pattern="[0-9]{5,14}" maxlength="14" required>
+  <form data-f="add"><label for="af">ID игрока в Free Fire</label><input id="af" name="ffid" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Ровно 10 цифр" required>
   <label for="ar">Роль</label><select id="ar" name="role">${below(mr).map(k=>`<option value="${k}" ${k==='player'?'selected':''}>${RN[k]}</option>`).join('')}</select>
   <div class="err" data-err></div><div class="row end"><button class="btn cy">Добавить</button></div></form>`)+`
   <h3>Заявки на вступление</h3>${reqs.length?`<ul class="list">${reqs.map(([id,q])=>{const p=S.players[id],opts=below(mr),def=opts.includes(q.role)?q.role:'player';
@@ -263,7 +263,7 @@ function adminView(){const rows=Object.entries(S.clans);
 
 function checkName(name,max,what){if(!name)throw'Укажи '+what;if(len(name)>max)throw`${what[0].toUpperCase()+what.slice(1)}: не больше ${max} символов`}
 async function regGuild(d){const name=(d.gname||'').trim(),gid=digits(d.gid),phone=phoneOk(d.cc,d.phone);
-  checkName(name,28,'название гильдии');if(!/^\d{5,14}$/.test(gid))throw'ID гильдии — от 5 до 14 цифр';
+  checkName(name,28,'название гильдии');if(!/^\d{10}$/.test(gid))throw'ID гильдии — ровно 10 цифр';
   if(!phone)throw phoneErr(d.cc);
   if(S.clans[gid]||Object.values(S.clans).some(k=>k.gid===gid))throw'Гильдия с ID '+gid+' уже зарегистрирована';
   if(!await claim('clans/'+gid,'leader',{name,gid,leader:uid,ts:Date.now()}))throw'Гильдия с ID '+gid+' уже зарегистрирована';
@@ -323,7 +323,7 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
   if(er)er.textContent='';if(b)b.disabled=true;let ok=true;
   try{
     if(k==='reg'){if(me())throw'Ты уже зарегистрирован';const nick=(d.nick||'').trim(),ff=digits(d.ffid);
-      checkName(nick,24,'ник');if(!/^\d{5,14}$/.test(ff))throw'ID игрока — от 5 до 14 цифр';
+      checkName(nick,24,'ник');if(!/^\d{10}$/.test(ff))throw'ID игрока — ровно 10 цифр';
       if(!await claimPid(ff))throw'Игрок с ID '+ff+' уже зарегистрирован. Если это твой ID — напиши администратору';
       await put('players/'+uid,{nick,ffId:ff,clan:'',role:'',ava:'',ts:Date.now()});
       if(d.role==='leader')await regGuild(d);else if(digits(d.join))try{await sendReq(d.join,d.role)}catch(m){toast(m+'. Подай заявку на вкладке «Моя гильдия»')}
