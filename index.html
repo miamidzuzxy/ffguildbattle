@@ -145,6 +145,10 @@ label.file{margin:0;color:var(--ink);font-size:16px;letter-spacing:.05em}
 li.hist{gap:8px}li.hist .x{font-family:Oswald;font-weight:700;color:var(--gold)}
 mark{background:var(--gold);color:#111;padding:0 1px}
 .btn.mini{min-height:30px;padding:0 10px;font-size:13px}
+.mdel{background:none;border:0;color:var(--mute);cursor:pointer;font-size:12px;margin-left:6px;padding:0 4px;opacity:.5}.msg:hover .mdel{opacity:1}.mdel:hover{color:var(--bad)}
+.emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:2px;background:rgba(8,6,22,.9);border:1px solid var(--line);padding:8px;margin-bottom:8px;max-height:190px;overflow:auto}.emo[hidden]{display:none}
+.emo button{font-size:22px;line-height:1;background:none;border:0;cursor:pointer;padding:6px;border-radius:6px}.emo button:hover{background:rgba(79,157,255,.18)}
+label.chk{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin-top:14px}label.chk input{width:auto;min-height:0;accent-color:var(--stripe)}
 .pcard{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 li.unread{background:rgba(79,157,255,.1)}
 ul.list .n{display:inline-block;padding:0 6px;background:var(--bad);color:#fff;font-size:11px;line-height:18px;border-radius:9px;vertical-align:2px}
@@ -183,6 +187,6 @@ ul.list .n{display:inline-block;padding:0 6px;background:var(--bad);color:#fff;f
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
