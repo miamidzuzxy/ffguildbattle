@@ -47,7 +47,16 @@ const pairId=(a,b)=>[a,b].sort().join('_');
 const isFriend=id=>S.friends[pairId(uid,id)]?.status==='accepted';
 const isStaff=id=>RK[roleOf(id)]>=2;
 // писать можно друзьям; лидеры, вице-лидеры и офицеры могут писать друг другу
-const canDm=id=>!!id&&id!==uid&&!!S.players[id]&&(isFriend(id)||(myRank()>=2&&isStaff(id)));
+// Приватность ЛС: кто может писать игроку (настройка в его профиле)
+const PRIV=[['all','Все игроки'],['staff','Лидеры, вице-лидеры и офицеры'],['leaders','Только лидеры гильдий'],['friends','Только друзья'],['none','Никто']];
+const privOk=id=>{const p=S.players[id];if(!p)return false;const m=p.dmFrom||'staff';
+  if(m!=='none'&&p.dmFriends!==false&&isFriend(id))return true;
+  return m==='all'||(m==='staff'&&myRank()>=2)||(m==='leaders'&&roleOf(uid)==='leader')};
+const openedBy=id=>!!(S.convs||{})[pairId(uid,id)]?.['by_'+id]; // собеседник сам писал мне — можно отвечать
+const canDm=id=>!!id&&id!==uid&&!!S.players[id]&&(privOk(id)||openedBy(id));
+const EMO='😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😏 😴 😡 😭 😱 🤯 🥳 😇 🤝 👍 👎 👏 🙏 💪 🔥 💯 ⚡ 🎯 🏆 🥇 👑 ⚔️ 🛡️ 🔫 💣 🎮 🕹️ ❤️ 💔 ✅ ❌ ⏰ 📢 🎉 😈 💀 👀 🤡 🚀'.split(' ');
+const emoPanel=k=>`<div class="emo" id="emo-${k}" hidden>${EMO.map(e=>`<button type="button" data-a="emoi" data-id="${k}" data-e="${e}">${e}</button>`).join('')}</div>`;
+const emoBtn=k=>`<button type="button" class="btn ghost" data-a="emo" data-id="${k}" title="Эмодзи" aria-label="Эмодзи">😊</button>`;
 const seenDm=k=>{try{return +localStorage.getItem('dmSeen_'+uid+'_'+k)||0}catch(e){return 0}};
 const unreadDm=()=>Object.entries(S.convs||{}).filter(([k,c])=>c.from!==uid&&c.ts>seenDm(k)).length;
 
@@ -130,7 +139,12 @@ function profileView(p){return`<div class="grid two"><div class="card"><h2>Пр�
   <div class="avaedit">${ava(p.ava,p.nick,'lg')}<div><label class="btn ghost file">Загрузить аватарку<input type="file" accept="image/*" data-up="me" hidden></label>
   ${p.ava?'<button class="btn ghost" data-a="avadel">Убрать</button>':''}<p class="mut" style="margin:6px 0 0">Квадратная картинка, лучше лицо или логотип.</p></div></div>
   <dl class="kv"><dt>Ник</dt><dd>${esc(p.nick)}</dd><dt>ID в Free Fire</dt><dd>${esc(p.ffId)}</dd></dl>
-  <p class="mut">Ник и ID нельзя изменить — так никто не сможет выдать себя за другого игрока. Если при регистрации ошибка, напиши администратору сайта.</p></div></div>`}
+  <p class="mut">Ник и ID нельзя изменить — так никто не сможет выдать себя за другого игрока. Если при регистрации ошибка, напиши администратору сайта.</p></div>
+  <div class="card"><h2>Приватность</h2><form data-f="privacy"><label for="pf">Кто может писать мне в личные сообщения</label>
+  <select id="pf" name="dmFrom">${PRIV.map(([k,n])=>`<option value="${k}" ${k===(p.dmFrom||'staff')?'selected':''}>${n}</option>`).join('')}</select>
+  <label class="chk"><input type="checkbox" name="dmFriends" ${p.dmFriends!==false?'checked':''}> Друзья могут писать всегда (кроме режима «Никто»)</label>
+  <p class="mut">Если ты сам начал переписку, собеседник сможет тебе ответить при любой настройке.</p>
+  <div class="row end"><button class="btn">Сохранить</button></div></form></div></div>`}
 
 function clanView(c){
   if(!c){const r=S.requests[uid];
@@ -165,18 +179,18 @@ function clanView(c){
 function fmtMsg(text,pool){let h=esc(text);const nicks=[...new Set(pool.map(id=>S.players[id]?.nick).filter(Boolean))].sort((a,b)=>len(b)-len(a));
   const ph=[];for(const n of nicks){const e='@'+esc(n);if(h.includes(e)){h=h.split(e).join('\u0000'+ph.length+'\u0000');ph.push(`<span class="mention">${e}</span>`)}}
   return h.replace(/\u0000(\d+)\u0000/g,(_,i)=>ph[i])}
-function msgList(arr,pool,empty){if(!arr.length)return`<div class="empty">${empty}</div>`;
-  return arr.map(m=>{const p=S.players[m.uid],mine=m.uid===uid,hit=!mine&&mentionsMe(m.text);return`<div class="msg${mine?' mine':''}${hit?' hit':''}">${ava(p?.ava,p?.nick||m.nick,'sm')}<div class="bub"><div class="who"><b>${esc(p?.nick||m.nick)}</b> <span class="mut">${hm(m.ts)}</span></div>${fmtMsg(m.text,pool)}</div></div>`}).join('')}
+function msgList(arr,pool,empty,kind){if(!arr.length)return`<div class="empty">${empty}</div>`;
+  return arr.map(m=>{const p=S.players[m.uid],mine=m.uid===uid,hit=!mine&&mentionsMe(m.text);const canDel=m.id&&(mine||(kind==='chat'&&(owner||myRank()>=3)));return`<div class="msg${mine?' mine':''}${hit?' hit':''}">${ava(p?.ava,p?.nick||m.nick,'sm')}<div class="bub"><div class="who"><b>${esc(p?.nick||m.nick)}</b> <span class="mut">${hm(m.ts)}</span>${canDel?`<button class="mdel" data-a="delmsg" data-id="${kind}:${esc(m.id)}" title="Удалить сообщение" aria-label="Удалить сообщение">✕</button>`:''}</div>${fmtMsg(m.text,pool)}</div></div>`}).join('')}
 const chatPool=()=>members(chatClan).map(([id])=>id);
 function chatView(c){return`<div class="card chat"><h2>Чат гильдии <span class="name">${esc(clanName(c))}</span></h2><p class="mut">Видят только участники гильдии. Напиши <b>@</b>, чтобы упомянуть игрока.</p>
-  <div class="msgs" id="msgs">${msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!')}</div>
+  <div class="msgs" id="msgs">${msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!','chat')}</div>
   <div class="sugg" id="sugg"></div>
-  <form data-f="chat" class="row"><input name="text" maxlength="300" required autocomplete="off" placeholder="Сообщение… (@ — упомянуть)" class="grow" aria-label="Сообщение"><button class="btn">Отправить</button></form></div>`}
+  ${emoPanel('chat')}<form data-f="chat" class="row"><input name="text" maxlength="300" required autocomplete="off" placeholder="Сообщение… (@ — упомянуть)" class="grow" aria-label="Сообщение">${emoBtn('chat')}<button class="btn">Отправить</button></form></div>`}
 function scrollBox(id){const m=document.getElementById(id);if(m)m.scrollTop=m.scrollHeight}
 function refreshBox(id,html){const m=document.getElementById(id);if(!m)return;const atEnd=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=html;if(atEnd)scrollBox(id)}
-function onChat(){if(tab==='chat'&&document.getElementById('msgs')){refreshBox('msgs',msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!'));try{localStorage.setItem(seenKey(),Date.now())}catch(e){}}
+function onChat(){if(tab==='chat'&&document.getElementById('msgs')){refreshBox('msgs',msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!','chat'));try{localStorage.setItem(seenKey(),Date.now())}catch(e){}}
   else if(tab!=='manage'){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('form')))render()}}
-function onDm(){if(dmPair)try{localStorage.setItem('dmSeen_'+uid+'_'+dmPair,Date.now())}catch(e){}refreshBox('dmmsgs',msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!'))}
+function onDm(){if(dmPair)try{localStorage.setItem('dmSeen_'+uid+'_'+dmPair,Date.now())}catch(e){}refreshBox('dmmsgs',msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!','dm'))}
 function showSugg(input){const box=document.getElementById('sugg');if(!box)return;const m=input.value.slice(0,input.selectionStart).match(/@([^@\n]*)$/);
   if(!m){box.innerHTML='';return}const q=m[1].toLowerCase();const hits=chatPool().filter(id=>id!==uid&&String(S.players[id].nick).toLowerCase().startsWith(q)).slice(0,6);
   box.innerHTML=hits.map(id=>`<button type="button" class="chip" data-a="ment" data-id="${esc(id)}">${ava(S.players[id].ava,S.players[id].nick,'sm')}@${esc(S.players[id].nick)}</button>`).join('')}
@@ -241,7 +255,7 @@ function leaderCell(id){const p=S.players[id];if(!p)return'<span class="mut">—
 function profileCard(id){const p=S.players[id],cl=clanOf(id);
   return`<div class="pcard">${ava(p.ava,p.nick,'xl')}<div class="grow"><h2 class="name" style="margin:0">${esc(p.nick)}</h2><div class="mut">ID ${esc(p.ffId)}</div>
   <div style="margin-top:6px">${cl?`${badge(cl)} <span class="role ${roleOf(id)}">${RN[roleOf(id)]}</span>`:'<span class="mut">без гильдии</span>'}</div>
-  ${id!==uid&&!canDm(id)?'<p class="mut" style="margin:6px 0 0">Написать можно друзьям. Лидеры, вице-лидеры и офицеры могут писать друг другу.</p>':''}
+  ${id!==uid&&!canDm(id)?'<p class="mut" style="margin:6px 0 0">Игрок ограничил, кто может писать ему в личные сообщения.</p>':''}
   <div class="row" style="margin-top:10px">${pActions(id)}${cl?`<button class="btn ghost" data-a="openg" data-id="${esc(S.clans[cl].gid)}">Гильдия</button>`:''}</div></div></div>`}
 function playerCard(id){const p=S.players[id],cl=clanOf(id);
   let btn=pActions(id);
@@ -265,8 +279,8 @@ function friendsView(){const all=Object.entries(S.friends).map(([k,f])=>({k,f,o:
   const li=(x,b)=>{const p=S.players[x.o],cl=clanOf(x.o);return`<li>${ava(p.ava,p.nick)}<span class="grow"><b>${esc(p.nick)}</b><br><span class="mut">ID ${esc(p.ffId)} · ${cl?esc(clanName(cl)):'без гильдии'}</span></span>${b}</li>`};
   const d=canDm(dmWith)?S.players[dmWith]:null;
   const dm=d?`<div class="card chat"><div class="row"><div class="who2 grow">${ava(d.ava,d.nick)}<h2 style="margin:0">${esc(d.nick)}</h2></div><button class="btn ghost" data-a="closedm">✕</button></div><p class="mut">Личная переписка — видите только вы двое.</p>
-    <div class="msgs" id="dmmsgs">${msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!')}</div>
-    <form data-f="dm" class="row"><input name="text" maxlength="500" required autocomplete="off" placeholder="Сообщение…" class="grow" aria-label="Сообщение другу"><button class="btn">Отправить</button></form></div>`:'';
+    <div class="msgs" id="dmmsgs">${msgList(S.dm,[uid,dmWith],'Сообщений пока нет. Напиши первым!','dm')}</div>
+    ${emoPanel('dm')}<form data-f="dm" class="row"><input name="text" maxlength="500" required autocomplete="off" placeholder="Сообщение…" class="grow" aria-label="Личное сообщение">${emoBtn('dm')}<button class="btn">Отправить</button></form></div>`:'';
   const convs=Object.entries(S.convs||{}).sort((a,b)=>b[1].ts-a[1].ts).map(([k,c])=>({k,c,o:(c.users||[]).find(x=>x!==uid)})).filter(x=>S.players[x.o]);
   const cv=convs.length?`<div class="card" style="margin-bottom:16px"><h2>Сообщения</h2><ul class="list">${convs.map(x=>{const p=S.players[x.o],nw=x.c.from!==uid&&x.c.ts>seenDm(x.k);
     return`<li${nw?' class="unread"':''}>${ava(p.ava,p.nick)}<span class="grow"><b class="name">${esc(p.nick)}</b>${nw?' <span class="n">новое</span>':''}<br><span class="mut">${x.c.from===uid?'Ты: ':''}${esc(x.c.last)} · ${hm(x.c.ts)}</span></span>${canDm(x.o)?`<button class="btn" data-a="dm" data-id="${esc(x.o)}">Открыть</button>`:''}</li>`}).join('')}</ul></div>`:'';
@@ -309,10 +323,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-tab]
   if(a==='openg'){findG=id;viewP='';return render()}
   if(a==='dm'){dmWith=id;tab='friends';render();window.scrollTo({top:0,behavior:'smooth'});const i=app.querySelector('form[data-f=dm] input');if(i)i.focus();return}
   if(a==='closedm'){dmWith='';return render()}
+  if(a==='emo'){const pn=document.getElementById('emo-'+id);if(pn)pn.hidden=!pn.hidden;return}
+  if(a==='emoi'){const i=app.querySelector(`form[data-f=${id}] input[name=text]`);if(i){const s0=i.selectionStart??i.value.length,s1=i.selectionEnd??s0,e2=t.dataset.e;if(len(i.value)+len(e2)<=+i.maxLength){i.value=i.value.slice(0,s0)+e2+i.value.slice(s1);i.focus();i.setSelectionRange(s0+e2.length,s0+e2.length)}}return}
   if(a==='ment'){const i=app.querySelector('form[data-f=chat] input'),n=S.players[id]?.nick;if(i&&n){const pos=i.selectionStart,before=i.value.slice(0,pos).replace(/@([^@\n]*)$/,'@'+n+' ');i.value=before+i.value.slice(pos);i.focus();i.setSelectionRange(before.length,before.length)}document.getElementById('sugg').innerHTML='';return}
   if(a==='disband'){if(roleOf(uid)!=='leader'){toast('Распустить гильдию может только лидер');return}
     const n=+(t.dataset.n||0)+1;if(n<=3){t.dataset.n=n;t.textContent=n<3?`Подтверждение ${n}/3 — нажми ещё`:'Подтверждение 3/3 — распустить навсегда';return}}
-  if((a==='kick'||a==='adel'||a==='fdel')&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Точно?';return}
+  if((a==='kick'||a==='adel'||a==='fdel'||a==='delmsg')&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Точно?';return}
   t.disabled=true;
   try{
     if(a==='unreq')await del('requests/'+uid);
@@ -327,6 +343,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-tab]
     else if(a==='cavadel')await put('clans/'+c,{ava:''},true);
     else if(a==='fadd'){await put('friends/'+pairId(uid,id),{users:[uid,id].sort(),from:uid,status:'pending',ts:Date.now()});toast('Заявка в друзья отправлена')}
     else if(a==='facc'){await put('friends/'+pairId(uid,id),{status:'accepted'},true);toast('Теперь вы друзья')}
+    else if(a==='delmsg'){const [k2,mid]=id.split(':');await db.doc(k2==='chat'?'chats/'+chatClan+'/msgs/'+mid:'dms/'+dmPair+'/msgs/'+mid).delete();toast('Сообщение удалено')}
     else if(a==='fdel'){await del('friends/'+pairId(uid,id));if(dmWith===id)dmWith=''}
     else if(a==='accept')await put('wars/'+id,{status:'accepted'},true);
     else if(a==='decline')await put('wars/'+id,{status:'declined'},true);
@@ -360,8 +377,9 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
     else if(k==='add'){const ff=digits(d.ffid),hit=pByFf(ff);if(members(myClan()).length>=MAX)throw`Гильдия заполнена: ${MAX}/${MAX}`;if(!hit)throw'Игрок с ID '+ff+' не зарегистрирован на сайте';if(clanOf(hit[0]))throw'Этот игрок уже состоит в гильдии';
       await put('players/'+hit[0],{clan:myClan(),role:below(roleOf(uid)).includes(d.role)?d.role:'player'},true);if(S.requests[hit[0]])await del('requests/'+hit[0]);toast(hit[1].nick+' добавлен в состав')}
     else if(k==='war'){if(!canWar())throw'Нет прав';await put('wars/'+nid(),{a:myClan(),b:d.b,mode:d.mode,bo:d.bo,when:d.when||'',msg:(d.msg||'').trim(),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов отправлен!')}
+    else if(k==='privacy'){const m=PRIV.some(([x])=>x===d.dmFrom)?d.dmFrom:'staff';await put('players/'+uid,{dmFrom:m,dmFriends:!!d.dmFriends},true);toast('Настройки приватности сохранены')}
     else if(k==='chat'){ok=false;const text=(d.text||'').trim();if(text){await db.collection('chats/'+myClan()+'/msgs').add({uid,nick:me().nick,text,ts:Date.now()});f.reset();document.getElementById('sugg').innerHTML='';f.querySelector('input').focus()}}
-    else if(k==='dm'){ok=false;const text=(d.text||'').trim();if(text&&dmWith){const pr=pairId(uid,dmWith),ts=Date.now();await db.collection('dms/'+pr+'/msgs').add({uid,text,ts});await db.doc('dms/'+pr).set({users:[uid,dmWith].sort(),last:text.slice(0,80),from:uid,ts});f.reset();f.querySelector('input').focus()}}
+    else if(k==='dm'){ok=false;const text=(d.text||'').trim();if(text&&dmWith){const pr=pairId(uid,dmWith),ts=Date.now();await db.collection('dms/'+pr+'/msgs').add({uid,text,ts});await db.doc('dms/'+pr).set({users:[uid,dmWith].sort(),last:text.slice(0,80),from:uid,ts,['by_'+uid]:true},{merge:true});f.reset();f.querySelector('input').focus()}}
   }catch(m){ok=false;if(typeof m==='string'&&er)er.textContent=m;else if(typeof m==='string')toast(m);else if(k==='dm'||k==='chat')toast('Не удалось отправить')}finally{if(b)b.disabled=false}
   if(ok)render();
 });
@@ -374,10 +392,10 @@ function syncSubs(){
       :db.doc('contacts/'+uid).onSnapshot(s=>onData('contacts',s.exists?{[uid]:s.data()}:{}),()=>{})}
   const c=myClan();
   if(c!==chatClan){chatClan=c;if(chatUnsub)chatUnsub();chatUnsub=null;S.chat=[];
-    if(c)chatUnsub=db.collection('chats/'+c+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.chat=s.docs.map(d=>d.data());onChat()},()=>{})}
+    if(c)chatUnsub=db.collection('chats/'+c+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.chat=s.docs.map(d=>({...d.data(),id:d.id}));onChat()},()=>{})}
   const pr=canDm(dmWith)?pairId(uid,dmWith):'';
   if(pr!==dmPair){dmPair=pr;if(dmUnsub)dmUnsub();dmUnsub=null;S.dm=[];
-    if(pr)dmUnsub=db.collection('dms/'+pr+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.dm=s.docs.map(d=>d.data());onDm()},()=>{})}
+    if(pr)dmUnsub=db.collection('dms/'+pr+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.dm=s.docs.map(d=>({...d.data(),id:d.id}));onDm()},()=>{})}
 }
 function stopSubs(){unsubs.forEach(f=>f());unsubs=[];[contactsUnsub,chatUnsub,dmUnsub].forEach(f=>f&&f());contactsUnsub=chatUnsub=dmUnsub=null;contactsMode=chatClan=dmPair=''}
 function onData(k,o){S[k]=o;loaded.add(k);const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()}
