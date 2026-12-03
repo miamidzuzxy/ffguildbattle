@@ -118,6 +118,32 @@ label.file{margin:0;color:var(--ink);font-size:16px;letter-spacing:.05em}
 .msg{display:flex;gap:8px;align-items:flex-end;max-width:85%}.msg.mine{align-self:flex-end;flex-direction:row-reverse}
 .bub{background:#1d232b;padding:8px 12px;overflow-wrap:anywhere;border-left:3px solid #3a424c}.msg.mine .bub{background:rgba(255,140,0,.14);border-left:0;border-right:3px solid var(--gold)}
 .bub .who{font-size:13px}.bub .who b{color:var(--gold)}
+
+.crest{width:auto;height:auto;filter:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px}
+.crest .lvl{font-family:Oswald;font-weight:700;font-size:12px;letter-spacing:.1em;color:#111;background:var(--grad);padding:0 8px;margin-top:-10px;position:relative;z-index:1;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.name,.tag,.clanhead h2,.me b,.who2 b{text-transform:none}
+.frame{position:relative;display:inline-grid;place-items:center;padding:4px;flex:none;vertical-align:middle;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.frame .ava{display:grid;clip-path:none}.frame .ava.xl{border:0}
+.frame.f0{background:linear-gradient(135deg,#3a424c,#1b2027)}.frame.f0 .ava{font-size:26px;letter-spacing:.04em}
+.frame.f1{background:linear-gradient(135deg,#e3a06a,#8a4b22 50%,#c77a3f)}
+.frame.f2{background:linear-gradient(135deg,#f4f7fa,#8e99a4 50%,#dfe5ea)}
+.frame.f3{background:linear-gradient(135deg,#fff2a8,#ffb400 40%,#b86b00 70%,#ffd84a);filter:drop-shadow(0 0 6px rgba(255,180,0,.6))}
+.frame.f4{background:linear-gradient(135deg,#d9fffb,#22d3c5 35%,#0c6f83 65%,#bafcff);filter:drop-shadow(0 0 8px rgba(34,211,197,.6))}
+.frame.f5{background:linear-gradient(135deg,#ff5ad8,#7b5cff,#22d3c5,#ffb400,#ff5ad8);background-size:300% 300%;animation:shine 4s linear infinite;filter:drop-shadow(0 0 10px rgba(180,90,255,.7))}
+@keyframes shine{to{background-position:300% 0}}
+.lv{display:inline-block;min-width:28px;text-align:center;font-family:Oswald;font-weight:700;color:#111;padding:0 6px}
+.lv.f1{background:#c77a3f}.lv.f2{background:#cfd6dd}.lv.f3{background:#ffb400}.lv.f4{background:#22d3c5}.lv.f5{background:linear-gradient(90deg,#ff5ad8,#7b5cff,#22d3c5)}
+.lvlbar{position:relative;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0 0;padding:8px 12px 12px;background:#0f1216;border:1px solid var(--line);font-family:Oswald;text-transform:uppercase;letter-spacing:.05em}
+.lvlbar .mut{font-family:Rubik;text-transform:none;letter-spacing:0}
+.lvlbar i{position:absolute;left:0;bottom:0;height:4px;background:var(--grad)}
+.lvlbar.f4 i{background:var(--cyan)}.lvlbar.f5 i{background:linear-gradient(90deg,#ff5ad8,#7b5cff,#22d3c5)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0}.kv dt{color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.06em}.kv dd{margin:0;font-weight:700}
+.mention{color:var(--gold);font-weight:700}
+.msg.hit .bub{box-shadow:0 0 0 1px var(--gold);background:rgba(255,180,0,.1)}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sugg:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#252b33;border:1px solid var(--line);color:var(--ink);padding:4px 10px 4px 4px;cursor:pointer;font:inherit;font-size:14px}.chip:hover{border-color:var(--gold)}
+li.hist{gap:8px}li.hist .x{font-family:Oswald;font-weight:700;color:var(--bad)}
+mark{background:var(--gold);color:#111;padding:0 1px}
 </style>
 </head>
 <body>
@@ -170,12 +196,7 @@ label.file{margin:0;color:var(--ink);font-size:16px;letter-spacing:.05em}
 </div>
 
 <header class="top band"><div class="wrap">
-  <svg class="crest" viewBox="0 0 72 84" aria-hidden="true">
-    <path d="M36 2 68 12v28c0 20-14 34-32 42C18 74 4 60 4 40V12Z" fill="#0e0e0e" stroke="#ffb400" stroke-width="2"/>
-    <path d="M36 9 61 17v23c0 16-11 27-25 34C22 67 11 56 11 40V17Z" fill="#1c1c1c"/>
-    <g class="fl"><path d="M36 66c-12 0-18-9-15-19 2-6 7-9 7-16 6 4 8 9 7 14 3-3 4-7 3-12 8 6 13 14 11 22-1 7-6 11-13 11Z" fill="#ff5a00"/>
-    <path d="M36 66c-6 0-9-5-7-10 1-3 4-5 4-9 4 3 6 7 5 10 2-1 3-3 3-5 3 4 4 7 3 10-1 3-4 4-8 4Z" fill="#ffd35a"/></g>
-  </svg>
+  <div class="crest" id="crest"></div>
   <div><h1>Клановые войны</h1><p>Гильдии · вызовы · рейтинг · Free Fire</p></div>
   <div class="me" id="me"></div>
 </div></header>
@@ -186,6 +207,6 @@ label.file{margin:0;color:var(--ink);font-size:16px;letter-spacing:.05em}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
