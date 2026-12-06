@@ -153,7 +153,7 @@ function render(){PST=null;
   if(!['players','clans'].every(k=>loaded.has(k))){app.innerHTML='<div class="empty">Загружаем данные…</div>';return}
   syncSubs();renderCrest();
   const p=me();
-  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`${pava(uid,'sm')}<span>${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button>`:'')+'<button class="out" data-a="logout">Выйти</button>';
+  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`<div class="mecard">${pava(uid,'sm')}<div class="mecol"><span class="merole">${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button><button class="mebal" data-tab="shop" title="Баланс — открыть магазин рамок">🪙 ${coins(uid)}<i>⭐ ${pst(uid).pts}</i></button></div></div>`:'')+'<button class="out" data-a="logout">Выйти</button>';
   if(!p){app.innerHTML=regView();return}
   const c=myClan(),req=c&&myRank()>=2?Object.values(S.requests).filter(r=>r.clan===c).length:0;
   const inc=c&&canWar()?Object.values(S.wars).filter(w=>w.b===c&&w.status==='pending'||((w.a===c||w.b===c)&&w.status==='reported'&&w.by!==c)).length:0;
