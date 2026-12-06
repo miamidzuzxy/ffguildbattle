@@ -9,12 +9,16 @@ const FR_SRC='photo_2026-12-04_02-20-28.jpg'; // лист с 20 рамками (
 const FR_ROWS=[[32,272],[290,540],[567,820],[838,1106]],FR_COLS=[[9,248],[260,500],[513,746],[760,996],[1008,1246]];
 const FR_NAMES=['Багровая','Стальная','Рубиновая','Цепная','Алая корона','Аметист','Ледяная','Золотая корона','Змей','Демон','Золотые крылья','Красный дракон','Призрак','Серафим','Кровавая корона','Волк','Ледяной дракон','Император','Мистик','Феникс'];
 const FR_GLOW=['#ff3046','#ff5a5a','#ff3046','#e8e8e8','#ff3046','#b26bff','#4fb6ff','#ffc23a','#b26bff','#ff3046','#ffc23a','#ff3046','#b26bff','#ffc23a','#ff3046','#e8e8e8','#4fb6ff','#ffc23a','#b26bff','#ffb020'];
+// Внутренний проём каждой рамки [лево,верх,право,низ] в пикселях кадра 256×256 — аватар вписывается точно в него
+const FRG=[[27,34,237,225],[28,33,228,222],[34,39,224,226],[40,48,215,216],[29,52,219,224],[39,52,215,223],[41,51,217,224],[40,56,213,221],[44,49,215,221],[42,48,214,217],[48,44,208,206],[48,70,216,218],[41,48,214,215],[64,49,193,195],[46,54,211,216],[66,45,220,213],[50,72,211,215],[62,64,193,193],[44,49,210,209],[56,92,200,214]];
+const frGeo=ft=>{const [L,T,R,B]=FRG[ft]||[44,50,212,216],t=7,pc=v=>(v/2.56).toFixed(2)+'%';return `--al:${pc(L-t)};--at:${pc(T-t)};--aw:${pc(R-L+2*t)};--ah:${pc(B-T+2*t)}`};
 let FR=[];
 // Вырезаем рамки из листа и делаем чёрный фон прозрачным
 (function loadFrames(){const im=new Image();im.onload=async()=>{const out=[];
   for(const [y0,y1] of FR_ROWS)for(const [x0,x1] of FR_COLS){const s=Math.max(x1-x0,y1-y0)+12,cx=(x0+x1)/2,cy=(y0+y1)/2,N=256,cv=document.createElement('canvas');cv.width=cv.height=N;
     const g=cv.getContext('2d');g.drawImage(im,cx-s/2,cy-s/2,s,s,0,0,N,N);const d=g.getImageData(0,0,N,N),p=d.data;
-    for(let i=0;i<p.length;i+=4){const m=Math.max(p[i],p[i+1],p[i+2]);if(m<28){p[i+3]=0;continue}const k=255/m;p[i]=Math.min(255,p[i]*k);p[i+1]=Math.min(255,p[i+1]*k);p[i+2]=Math.min(255,p[i+2]*k);p[i+3]=Math.min(255,(m-28)*1.6)}
+    const k0=N/s,ox=cx-s/2,oy=cy-s/2,X0=(x0-1-ox)*k0,X1=(x1+1-ox)*k0,Y0=(y0-1-oy)*k0,Y1=(y1+1-oy)*k0;
+    for(let i=0;i<p.length;i+=4){const q=i/4,x=q%N,y=(q/N)|0;if(x<X0||x>X1||y<Y0||y>Y1){p[i+3]=0;continue}const m=Math.max(p[i],p[i+1],p[i+2]);if(m<28){p[i+3]=0;continue}const k=255/m;p[i]=Math.min(255,p[i]*k);p[i+1]=Math.min(255,p[i+1]*k);p[i+2]=Math.min(255,p[i+2]*k);p[i+3]=Math.min(255,(m-28)*2.4)}
     g.putImageData(d,0,0);out.push(await new Promise(r=>cv.toBlob(b=>r(URL.createObjectURL(b)),'image/png')))}
   FR=out;render()};im.src=FR_SRC}());
 
@@ -52,7 +56,7 @@ function level(c){const r=record(c),xp=r.w*XP_WIN+r.l*XP_LOSS,ov=+S.clans[c]?.lv
   return{n,tier,name:FR_NAMES[tier],xp,curXp:(n-1)*XP_LVL,nextXp:n*XP_LVL,w:r.w,fixed:!!ov}}
 // Рамка гильдии: выбранная лидером (если открыта по уровню), иначе — самая новая открытая
 const frameTier=c=>{const k=S.clans[c],l=level(c);return Number.isInteger(k?.frame)&&k.frame>=0&&k.frame<=l.tier?k.frame:l.tier};
-const frameBox=(ft,inner,cls,t)=>FR[ft]?`<span class="lvf ${cls} t${ft}${ft>=15?' hi':''}" style="--g:${FR_GLOW[ft]}" title="${t}">${inner}<img class="fr" src="${FR[ft]}" alt=""><img class="fr shine" src="${FR[ft]}" alt="">${ft>=10?'<i class="spk"></i>':''}</span>`:`<span class="frame f1" title="${t}">${inner}</span>`;
+const frameBox=(ft,inner,cls,t)=>FR[ft]?`<span class="lvf ${cls} t${ft}${ft>=15?' hi':''}" style="--g:${FR_GLOW[ft]};${frGeo(ft)}" title="${t}">${inner}<img class="fr" src="${FR[ft]}" alt=""><img class="fr shine" src="${FR[ft]}" alt="">${ft>=10?'<i class="spk"></i>':''}</span>`:`<span class="frame f1" title="${t}">${inner}</span>`;
 const framed=(c,cls='')=>{const k=S.clans[c],l=level(c),ft=frameTier(c);return frameBox(ft,ava(k?.ava,k?.name,FR[ft]?'':cls),cls,`Уровень ${l.n} · рамка «${FR_NAMES[ft]}»`)};
 function framePicker(c){const l=level(c),cur=frameTier(c),k=S.clans[c];
   return`<div class="card" style="margin-top:16px"><h2>Рамка гильдии</h2><p class="mut">Открыто рамок: ${l.tier+1} из 20. Новая рамка открывается каждые 5 уровней. Менять рамку может только лидер.</p>
