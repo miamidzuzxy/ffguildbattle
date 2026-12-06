@@ -183,6 +183,69 @@ label.chk{display:flex;gap:8px;align-items:center;text-transform:none;letter-spa
 .pcard{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 li.unread{background:rgba(79,157,255,.1)}
 ul.list .n{display:inline-block;padding:0 6px;background:var(--bad);color:#fff;font-size:11px;line-height:18px;border-radius:9px;vertical-align:2px}
+
+
+.lnk.nk{text-decoration:none;padding:3px 6px;margin:-3px -6px;border-radius:6px;color:inherit;font:inherit;font-weight:700}
+.lnk.nk:hover{background:rgba(79,157,255,.16);color:#9cc8ff}
+.bub .who .nk{color:var(--gold)}
+.me .me-nk{font-family:Oswald;font-size:18px;color:var(--ink);letter-spacing:.03em;text-transform:none}
+img.ava,span.ava{cursor:zoom-in}button img.ava,button span.ava,[data-a] .ava,.frpick .ava{cursor:inherit}
+body.noscroll{overflow:hidden}
+.ovbg{position:fixed;inset:0;z-index:1000;background:rgba(6,4,18,.8);backdrop-filter:blur(6px);display:grid;place-items:center;padding:24px;animation:ovin .16s ease-out}
+@keyframes ovin{from{opacity:0}to{opacity:1}}
+@keyframes ovpop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.modal{position:relative;width:min(620px,100%);max-height:90vh;overflow:auto;background:linear-gradient(180deg,#261f5c,#16113a);border:1px solid rgba(79,157,255,.45);box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04) inset;padding:24px;border-radius:14px;animation:ovpop .18s ease-out}
+.mtitle{font-family:Oswald;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-size:14px;margin-bottom:14px}
+.mfoot{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+.mx{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--ink);font-size:16px;cursor:pointer;z-index:2}.mx:hover{background:rgba(255,77,109,.35)}
+.zoombox{position:relative;animation:ovpop .18s ease-out}
+.zoombox img{display:block;width:min(80vmin,520px);height:min(80vmin,520px);object-fit:cover;border-radius:16px;box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 0 2px rgba(79,157,255,.5)}
+.zoombox .zbig{display:grid;place-items:center;width:min(70vmin,420px);height:min(70vmin,420px);border-radius:16px;background:linear-gradient(135deg,#3a3190,#1d1750);color:var(--gold);font:700 min(30vmin,180px)/1 Oswald;box-shadow:0 30px 90px rgba(0,0,0,.7)}
+.zoombox .mx{right:-14px;top:-14px;background:#2b2466;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+
+.tg{display:grid;grid-template-columns:350px 1fr;height:min(78vh,740px);min-height:520px;border:1px solid var(--line);background:#141032;overflow:hidden;border-radius:12px}
+.tg-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:#17133a}
+.tg-search{padding:12px 12px 8px}.tg-search input{min-height:40px;border-radius:20px;border:1px solid var(--line);background:#0f0c28;padding:8px 16px}.tg-search input:focus{border-color:var(--stripe);outline:0}
+.tg-tabs{display:flex;padding:0 8px;border-bottom:1px solid var(--line)}
+.tg-tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:10px 4px 8px;font:600 14px Rubik;cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center}
+.tg-tabs button.on{color:#8fc0ff;border-bottom-color:var(--stripe)}.tg-tabs button:hover{color:var(--ink)}
+.tg-list{list-style:none;margin:0;padding:6px;overflow-y:auto;flex:1;scrollbar-width:thin}
+.tg-item{display:flex;gap:12px;align-items:center;padding:8px 10px;border-radius:12px;cursor:pointer;transition:background .12s}
+.tg-item:hover{background:rgba(255,255,255,.05)}.tg-item.on{background:linear-gradient(90deg,#3f6fe0,#5b4ad0)}
+.tg-av{position:relative;flex:none;display:inline-block}.tg-av .ava{width:52px;height:52px;border-radius:50%!important;border:0;font-size:22px;clip-path:none}
+.tg-av .dot{position:absolute;right:1px;bottom:2px;margin:0;width:12px;height:12px;border:2px solid #17133a;box-shadow:none}
+.tg-item.on .tg-av .dot{border-color:#4a5ed8}
+.tg-mid{flex:1;min-width:0}.tg-top,.tg-bot{display:flex;gap:6px;align-items:center}
+.tg-top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15.5px;text-transform:none}
+.tg-time{font-size:12px;color:var(--mute);white-space:nowrap}
+.tg-prev{flex:1;min-width:0;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.tg-you{color:#8fc0ff}.tg-item.unread .tg-prev{color:var(--ink)}
+.tg-item.on .tg-prev,.tg-item.on .tg-time,.tg-item.on .tg-you,.tg-item.on .tg-st{color:#e9e8ff}
+.tg-badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--stripe);color:#fff;font:700 12px Rubik}
+.tg-ck{font-style:normal;color:#6fb4ff;margin-right:3px;font-size:12px}
+.tg-x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:13px;padding:2px 6px;border-radius:50%;opacity:0}.tg-item:hover .tg-x{opacity:1}.tg-x:hover{color:var(--bad);background:rgba(255,255,255,.06)}
+.tg-x.big{opacity:1;font-size:18px;width:38px;height:38px}.tg-x.big:hover{color:var(--ink)}
+.tg-acts{display:flex;gap:6px;margin-top:6px}
+.tg-sec{padding:10px 10px 4px;font-size:12px;color:#8fc0ff;text-transform:uppercase;letter-spacing:.06em}
+.tg-none{padding:40px 16px;text-align:center;color:var(--mute);font-size:14px}
+.tg-main{display:flex;flex-direction:column;min-width:0;min-height:0;background-color:#100c2a;background-image:radial-gradient(rgba(124,108,255,.09) 1.2px,transparent 1.3px),radial-gradient(rgba(79,157,255,.06) 1.2px,transparent 1.3px);background-size:26px 26px,26px 26px;background-position:0 0,13px 13px}
+.tg-head{display:flex;gap:12px;align-items:center;padding:8px 14px;background:#1a1640;border-bottom:1px solid var(--line)}
+.tg-head .tg-av .ava{width:44px;height:44px;font-size:18px}.tg-head .tg-av .dot{border-color:#1a1640}
+.tg-name{font-size:16px}.tg-st{font-size:13px;color:var(--mute)}.tg-st.on{color:#6fb4ff}
+.tg-msgs{flex:1;overflow-y:auto;padding:14px max(16px,6%);display:flex;flex-direction:column;gap:3px;scrollbar-width:thin}
+.tg-day{align-self:center;background:rgba(10,8,30,.6);color:#d9d6ff;font-size:12.5px;padding:3px 12px;border-radius:12px;margin:10px 0 6px;backdrop-filter:blur(4px)}
+.tg-b{max-width:68%;align-self:flex-start;background:#2a2558;padding:6px 10px 6px 12px;border-radius:16px 16px 16px 5px;overflow-wrap:anywhere;font-size:15px;line-height:1.4;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.tg-b.out{align-self:flex-end;background:linear-gradient(135deg,#4559e0,#6a45d4);border-radius:16px 16px 5px 16px}
+.tg-meta{float:right;display:inline-flex;align-items:center;gap:2px;margin:7px 0 -3px 12px;font-size:11.5px;color:rgba(235,233,255,.6);white-space:nowrap}
+.tg-b .tg-ck{color:#b9d6ff;margin:0 0 0 3px}
+.tg-b .mdel{opacity:0;margin:0 4px 0 0;font-size:11px;color:inherit}.tg-b:hover .mdel{opacity:1}
+.tg-hello{margin:auto;display:flex;flex-direction:column;align-items:center;gap:4px;background:rgba(10,8,30,.55);padding:18px 26px;border-radius:16px;color:var(--mute)}.tg-hello b{color:var(--ink)}
+.tg-in{padding:8px 12px 10px;background:#1a1640;border-top:1px solid var(--line)}
+.tg-in form{display:flex;gap:8px;align-items:center}
+.tg-in input{min-height:44px;border-radius:22px;border:1px solid var(--line);background:#0f0c28;padding:8px 16px}.tg-in input:focus{border-color:var(--stripe);outline:0}
+.tg-emo{background:none;border:0;font-size:24px;cursor:pointer;padding:4px;flex:none;filter:grayscale(.3)}.tg-emo:hover{filter:none}
+.tg-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#4f9dff,#6a4fd0);color:#fff;font-size:19px;cursor:pointer;box-shadow:0 4px 14px rgba(79,157,255,.35)}.tg-send:hover{filter:brightness(1.12)}
+.tg-empty{margin:auto}.tg-empty span{display:inline-block;background:rgba(10,8,30,.6);color:#d9d6ff;padding:6px 16px;border-radius:16px;font-size:14px}
 </style>
 </head>
 <body>
@@ -218,6 +281,6 @@ ul.list .n{display:inline-block;padding:0 6px;background:var(--bad);color:#fff;f
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
