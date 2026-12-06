@@ -5,6 +5,10 @@ const ADMIN_EMAILS=['obukhovartem0911@gmail.com']; // владельцы сай�
 const MAX=55; // максимум участников в гильдии
 // Уровни гильдии 1–100: очки = победа +10, поражение +3; 20 очков на уровень. Каждые 5 уровней — новая рамка (20 рамок).
 const XP_WIN=10,XP_LOSS=3,XP_LVL=20;
+// Рейтинг игроков и монеты: победа гильдии +2 балла и +10 монет каждому, поражение −1 балл (не ниже 0)
+const PTS_WIN=2,PTS_LOSS=1,COIN_WIN=10;
+const RAR=[{n:'Обычная',p:30,c:'#b8c0e0'},{n:'Редкая',p:70,c:'#4f9dff'},{n:'Эпическая',p:150,c:'#b26bff'},{n:'Легендарная',p:300,c:'#f5c542'}];
+const rarOf=t=>RAR[Math.min(3,Math.floor(t/5))];
 const FR_SRC='photo_2026-12-04_02-20-28.jpg'; // лист с 20 рамками (5 в ряд, 4 ряда)
 const FR_ROWS=[[32,272],[290,540],[567,820],[838,1106]],FR_COLS=[[9,248],[260,500],[513,746],[760,996],[1008,1246]];
 const FR_NAMES=['Багровая','Стальная','Рубиновая','Цепная','Алая корона','Аметист','Ледяная','Золотая корона','Змей','Демон','Золотые крылья','Красный дракон','Призрак','Серафим','Кровавая корона','Волк','Ледяной дракон','Император','Мистик','Феникс'];
@@ -54,6 +58,21 @@ const pByFf=f=>Object.entries(S.players).find(([,p])=>p.ffId===f);
 function record(c){let w=0,l=0;for(const x of Object.values(S.wars)){if(x.status!=='done'||(x.a!==c&&x.b!==c))continue;x.winner===c?w++:l++}return{w,l}}
 function level(c){const r=record(c),xp=r.w*XP_WIN+r.l*XP_LOSS,ov=+S.clans[c]?.lvl||0,n=ov?Math.max(1,Math.min(100,ov)):Math.min(100,1+Math.floor(xp/XP_LVL)),tier=Math.floor((n-1)/5);
   return{n,tier,name:FR_NAMES[tier],xp,curXp:(n-1)*XP_LVL,nextXp:n*XP_LVL,w:r.w,fixed:!!ov}}
+
+// ===== Личный рейтинг, монеты и рамки игроков =====
+let PST=null;
+function pStats(){if(PST)return PST;const m={},g=id=>m[id]||(m[id]={pts:0,w:0,l:0});
+  const done=Object.values(S.wars).filter(w=>w.status==='done'&&w.winner).sort((x,y)=>(x.doneTs||x.ts||0)-(y.doneTs||y.ts||0));
+  for(const w of done){const side=(c,arr)=>Array.isArray(arr)?arr:members(c).map(x=>x[0]);
+    for(const [c,arr] of [[w.a,w.ma],[w.b,w.mb]]){const win=w.winner===c;for(const id of side(c,arr)){const s=g(id);if(win){s.pts+=PTS_WIN;s.w++}else{s.pts=Math.max(0,s.pts-PTS_LOSS);s.l++}}}}
+  return PST=m}
+const pst=id=>pStats()[id]||{pts:0,w:0,l:0};
+const myFrames=id=>{const f=S.players[id]?.frames;return Array.isArray(f)?f.filter(t=>Number.isInteger(t)&&t>=0&&t<20):[]};
+const spent=id=>myFrames(id).reduce((s,t)=>s+rarOf(t).p,0);
+const coins=id=>Math.max(0,pst(id).w*COIN_WIN+(+S.players[id]?.bonus||0)-spent(id));
+const pFrame=id=>{const t=S.players[id]?.pframe;return Number.isInteger(t)&&myFrames(id).includes(t)?t:-1};
+const PFS={'':'md',sm:'xs',lg:'lg',xl:'xl',xxl:'xl'};
+const pava=(id,cls='')=>{const p=S.players[id],ft=p?pFrame(id):-1;if(ft<0||!FR[ft])return ava(p?.ava,p?.nick,cls);return frameBox(ft,ava(p.ava,p.nick,''),PFS[cls]||'md',`Рамка «${FR_NAMES[ft]}» · ${rarOf(ft).n}`)};
 // Рамка гильдии: выбранная лидером (если открыта по уровню), иначе — самая новая открытая
 const frameTier=c=>{const k=S.clans[c],l=level(c);return Number.isInteger(k?.frame)&&k.frame>=0&&k.frame<=l.tier?k.frame:l.tier};
 const frameBox=(ft,inner,cls,t)=>FR[ft]?`<span class="lvf ${cls} t${ft}${ft>=15?' hi':''}" style="--g:${FR_GLOW[ft]};${frGeo(ft)}" title="${t}">${inner}<img class="fr" src="${FR[ft]}" alt=""><img class="fr shine" src="${FR[ft]}" alt="">${ft>=10?'<i class="spk"></i>':''}</span>`:`<span class="frame f1" title="${t}">${inner}</span>`;
@@ -129,12 +148,12 @@ function renderCrest(){if(!crestEl)return;const c=uid&&S.players[uid]?myClan():'
 function friendState(id){const f=S.friends[pairId(uid,id)];if(!f)return'';if(f.status==='accepted')return'friend';return f.from===uid?'out':'in'}
 const seenKey=()=>'chatSeen_'+uid+'_'+chatClan;
 const mentionsMe=t=>{const p=me();return p&&String(t).includes('@'+p.nick)};
-function render(){
+function render(){PST=null;
   if(!uid){meEl.innerHTML='';renderCrest();app.innerHTML=loginView();return}
   if(!['players','clans'].every(k=>loaded.has(k))){app.innerHTML='<div class="empty">Загружаем данные…</div>';return}
   syncSubs();renderCrest();
   const p=me();
-  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`${ava(p.ava,p.nick,'sm')}<span>${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button>`:'')+'<button class="out" data-a="logout">Выйти</button>';
+  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`${pava(uid,'sm')}<span>${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button>`:'')+'<button class="out" data-a="logout">Выйти</button>';
   if(!p){app.innerHTML=regView();return}
   const c=myClan(),req=c&&myRank()>=2?Object.values(S.requests).filter(r=>r.clan===c).length:0;
   const inc=c&&canWar()?Object.values(S.wars).filter(w=>w.b===c&&w.status==='pending'||((w.a===c||w.b===c)&&w.status==='reported'&&w.by!==c)).length:0;
@@ -143,9 +162,9 @@ function render(){
   if(tab==='chat'){seen=Date.now();try{localStorage.setItem(seenKey(),seen)}catch(e){}}
   const ment=S.chat.filter(m=>m.ts>seen&&m.uid!==uid&&mentionsMe(m.text)).length;
   const T=[['clan','Моя гильдия',req]];if(c)T.push(['chat','Чат гильдии',ment]);if(roleOf(uid)==='leader')T.push(['manage','Управление',0]);
-  T.push(['wars','Войны',inc],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
+  T.push(['wars','Войны',inc],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
   if(!T.some(t=>t[0]===tab))tab='clan';
-  const V={clan:()=>clanView(c),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),admin:adminView};
+  const V={clan:()=>clanView(c),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,admin:adminView};
   app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+V[tab]();
   if(tab==='chat')scrollBox('msgs');if(tab==='friends'&&dmWith)scrollBox('dmmsgs');
   renderOvl();
@@ -167,7 +186,7 @@ function regView(){return`<div class="card" style="max-width:600px;margin:0 auto
   <div class="err" data-err></div><div class="row end"><button class="btn">Зарегистрироваться</button></div></form></div>`}
 
 function profileView(p){const c=clanOf(uid),r=roleOf(uid),l=c?level(c):null,since=p.ts?new Date(p.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'—';
-  return`<div class="card phero">${ava(p.ava,p.nick,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
+  return`<div class="card phero">${pava(uid,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
   <dl class="kv"><dt>ID игрока</dt><dd>${esc(p.ffId)}</dd>
   <dt>Гильдия</dt><dd>${c?`<span class="who2">${framed(c,'sm')}<span><span class="name">${esc(clanName(c))}</span> <span class="mut">· ID ${esc(gidOf(c))}</span></span></span>`:'<span class="mut">не состоит в гильдии</span>'}</dd>
   ${c?`<dt>Роль</dt><dd><span class="role ${r}">${RN[r]}</span></dd><dt>Уровень гильдии</dt><dd>${l.n} · ${l.name}</dd>`:''}
@@ -201,7 +220,7 @@ function clanView(c){
   <div class="stats"><div><b>${r.w}</b>победы</div><div><b>${r.l}</b>поражения</div><div><b>${r.w+r.l?Math.round(r.w*100/(r.w+r.l)):0}%</b>винрейт</div></div>
   ${noPhone?`<form data-f="phone" class="war"><b>Укажи рабочий телефон лидера</b>${phoneRow('np','')}<div class="err" data-err></div><div class="row end"><button class="btn">Сохранить</button></div></form>`:''}
   <h3>Состав</h3><ul class="list">${ms.map(([id,p])=>{const tr=roleOf(id),canKick=id!==uid&&rk>=2&&rk>RK[tr],canRole=id!==uid&&rk>=3&&rk>RK[tr];
-    return`<li>${ava(p.ava,p.nick)}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button>${dot(id)} <span class="role ${tr}">${RN[tr]}</span><br><span class="mut">ID ${esc(p.ffId)}</span></span>
+    return`<li>${pava(id)}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button>${dot(id)} <span class="role ${tr}">${RN[tr]}</span><br><span class="mut">ID ${esc(p.ffId)}</span></span>
     ${canRole?`<select data-role="${esc(id)}" aria-label="Роль">${below(mr).map(k=>`<option value="${k}" ${k===tr?'selected':''}>${RN[k]}</option>`).join('')}</select>`:''}
     ${canKick?`<button class="btn ghost" data-a="kick" data-id="${esc(id)}">Удалить</button>`:''}</li>`}).join('')}</ul>
   ${mr!=='leader'?'<div class="row end"><button class="btn ghost" data-a="leave">Выйти из гильдии</button></div>':''}</div>
@@ -220,7 +239,7 @@ function fmtMsg(text,pool){let h=esc(text);const nicks=[...new Set(pool.map(id=>
   const ph=[];for(const n of nicks){const e='@'+esc(n);if(h.includes(e)){h=h.split(e).join('\u0000'+ph.length+'\u0000');ph.push(`<span class="mention">${e}</span>`)}}
   return h.replace(/\u0000(\d+)\u0000/g,(_,i)=>ph[i])}
 function msgList(arr,pool,empty,kind){if(!arr.length)return`<div class="empty">${empty}</div>`;
-  return arr.map(m=>{const p=S.players[m.uid],mine=m.uid===uid,hit=!mine&&mentionsMe(m.text);const canDel=m.id&&(mine||(kind==='chat'&&(owner||myRank()>=3)));return`<div class="msg${mine?' mine':''}${hit?' hit':''}">${ava(p?.ava,p?.nick||m.nick,'sm')}<div class="bub"><div class="who">${p?`<button class="lnk nk" data-a="viewp" data-id="${esc(m.uid)}">${esc(p.nick)}</button>`:`<b>${esc(m.nick)}</b>`} <span class="mut">${hm(m.ts)}</span>${canDel?`<button class="mdel" data-a="delmsg" data-id="${kind}:${esc(m.id)}" title="Удалить сообщение" aria-label="Удалить сообщение">✕</button>`:''}</div>${fmtMsg(m.text,pool)}</div></div>`}).join('')}
+  return arr.map(m=>{const p=S.players[m.uid],mine=m.uid===uid,hit=!mine&&mentionsMe(m.text);const canDel=m.id&&(mine||(kind==='chat'&&(owner||myRank()>=3)));return`<div class="msg${mine?' mine':''}${hit?' hit':''}">${p?pava(m.uid,'sm'):ava('',m.nick,'sm')}<div class="bub"><div class="who">${p?`<button class="lnk nk" data-a="viewp" data-id="${esc(m.uid)}">${esc(p.nick)}</button>`:`<b>${esc(m.nick)}</b>`} <span class="mut">${hm(m.ts)}</span>${canDel?`<button class="mdel" data-a="delmsg" data-id="${kind}:${esc(m.id)}" title="Удалить сообщение" aria-label="Удалить сообщение">✕</button>`:''}</div>${fmtMsg(m.text,pool)}</div></div>`}).join('')}
 const chatPool=()=>members(chatClan).map(([id])=>id);
 function chatView(c){return`<div class="card chat"><h2>Чат гильдии <span class="name">${esc(clanName(c))}</span></h2><p class="mut">Видят только участники гильдии. Напиши <b>@</b>, чтобы упомянуть игрока.</p>
   <div class="msgs" id="msgs">${msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!','chat')}</div>
@@ -278,28 +297,28 @@ function warsView(c){const all=Object.entries(S.wars).sort((x,y)=>(y[1].ts||0)-(
 function topView(c){const rows=Object.entries(S.clans).map(([id,k])=>({id,k,...record(id),m:members(id).length,lv:level(id)})).sort((a,b)=>b.w-a.w||a.l-b.l),ph=canPhones();
   return`<div class="card"><h2>Рейтинг гильдий</h2><p class="mut">Считаются только войны, результат которых подтвердили обе стороны.</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Гильдия</th><th>Ур.</th><th class="r">Состав</th><th class="r">П</th><th class="r">Пр</th><th>Лидер</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><div class="who2">${framed(r.id,'sm')}<span><button class="lnk name" data-a="openg" data-id="${esc(r.k.gid)}" title="Открыть гильдию">${esc(r.k.name)}</button><br><span class="mut">ID ${esc(r.k.gid)}</span></span></div></td><td><span class="lv">${r.lv.n}</span></td><td class="r">${r.m}/${MAX}</td><td class="r">${r.w}</td><td class="r">${r.l}</td>
-  <td>${leaderCell(r.k.leader)}</td><td class="r">${canWar()&&r.id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(r.id)}">Вызвать</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Гильдий пока нет.</div>'}</div>`}
+  <td>${leaderCell(r.k.leader)}</td><td class="r">${canWar()&&r.id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(r.id)}">Вызвать</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Гильдий пока нет.</div>'}</div>`+playersTop()}
 
 // ===== Поиск (с подбором по мере ввода) =====
 function guildCard(id,c){const k=S.clans[id],r=record(id),l=level(id),L=S.players[k.leader],ms=members(id);
   return`<div class="war"><div class="clanhead">${framed(id,'lg')}<div><h3 style="margin:0" class="name">${esc(k.name)}</h3><span class="mut">ID ${esc(k.gid)} · ур. ${l.n} ${l.name} · ${ms.length}/${MAX} · ${ms.filter(([pid])=>isOn(pid)).length} онлайн · ${r.w} П / ${r.l} Пр</span>${k.desc?`<p class="motto">${esc(k.desc)}</p>`:''}</div></div>
   <p class="mut" style="margin:8px 0 0">Лидер: ${L?`<button class="lnk" data-a="viewp" data-id="${esc(k.leader)}">${esc(L.nick)}</button>`:'—'}${canPhones()?` · телефон: ${leaderPhone(id)}`:''}</p>
-  <ul class="list">${ms.slice(0,MAX).map(([pid,p])=>`<li>${ava(p.ava,p.nick,'sm')}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(pid)}">${esc(p.nick)}</button>${dot(pid)} <span class="role ${roleOf(pid)}">${RN[roleOf(pid)]}</span></span></li>`).join('')}</ul>
+  <ul class="list">${ms.slice(0,MAX).map(([pid,p])=>`<li>${pava(pid,'sm')}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(pid)}">${esc(p.nick)}</button>${dot(pid)} <span class="role ${roleOf(pid)}">${RN[roleOf(pid)]}</span></span></li>`).join('')}</ul>
   <div class="row end">${!c&&!S.requests[uid]&&ms.length<MAX?`<button class="btn" data-a="joinid" data-id="${esc(id)}">Подать заявку</button>`:''}${canWar()&&c&&id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(id)}">Вызвать на войну</button>`:''}</div></div>`}
 function pActions(id){if(!id||id===uid||!S.players[id])return'';const fs_=friendState(id),b=[];
   if(canDm(id))b.push(`<button class="btn" data-a="dm" data-id="${esc(id)}">Написать</button>`);
   if(fs_==='')b.push(`<button class="btn cy" data-a="fadd" data-id="${esc(id)}">В друзья</button>`);else if(fs_==='out')b.push('<span class="mut">Заявка в друзья отправлена</span>');else if(fs_==='in')b.push(`<button class="btn cy" data-a="facc" data-id="${esc(id)}">Принять в друзья</button>`);
   return b.join('')}
 function leaderCell(id){const p=S.players[id];if(!p)return'<span class="mut">—</span>';
-  return`<div class="who2">${ava(p.ava,p.nick,'sm')}<button class="lnk name" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button>${canDm(id)?`<button class="btn ghost mini" data-a="dm" data-id="${esc(id)}">Написать</button>`:''}</div>`}
+  return`<div class="who2">${pava(id,'sm')}<button class="lnk name" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button>${canDm(id)?`<button class="btn ghost mini" data-a="dm" data-id="${esc(id)}">Написать</button>`:''}</div>`}
 function profileCard(id){const p=S.players[id],cl=clanOf(id);
-  return`<div class="pcard">${ava(p.ava,p.nick,'xl')}<div class="grow"><h2 class="name" style="margin:0">${esc(p.nick)}</h2><div class="mut">ID ${esc(p.ffId)}</div>${p.bio?`<div class="bio">${esc(p.bio)}</div>`:''}
+  return`<div class="pcard">${pava(id,'xl')}<div class="grow"><h2 class="name" style="margin:0">${esc(p.nick)}</h2><div class="mut">ID ${esc(p.ffId)} · <span class="pts" title="Рейтинг игрока">⭐ ${pst(id).pts}</span> · <span class="mut">${pst(id).w} П / ${pst(id).l} Пр</span></div>${p.bio?`<div class="bio">${esc(p.bio)}</div>`:''}
   <div style="margin-top:6px">${cl?`${badge(cl)} <span class="role ${roleOf(id)}">${RN[roleOf(id)]}</span>`:'<span class="mut">без гильдии</span>'}</div>
   ${id!==uid&&!canDm(id)?'<p class="mut" style="margin:6px 0 0">Игрок ограничил, кто может писать ему в личные сообщения.</p>':''}
   <div class="row" style="margin-top:10px">${pActions(id)}${cl?`<button class="btn ghost" data-a="openg" data-id="${esc(S.clans[cl].gid)}">Гильдия</button>`:''}</div></div></div>`}
 function playerCard(id){const p=S.players[id],cl=clanOf(id);
   let btn=pActions(id);
-  return`<li>${ava(p.ava,p.nick)}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button><br><span class="mut">ID ${esc(p.ffId)} · ${cl?`${esc(clanName(cl))}, ${RN[roleOf(id)]}`:'без гильдии'}</span></span>${btn}</li>`}
+  return`<li>${pava(id)}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(id)}">${esc(p.nick)}</button><br><span class="mut">ID ${esc(p.ffId)} · ${cl?`${esc(clanName(cl))}, ${RN[roleOf(id)]}`:'без гильдии'}</span></span>${btn}</li>`}
 function guildResults(c){if(!findG.trim())return'';const q=findG.trim().toLowerCase(),d=digits(q),num=d&&d===q;
   const ex=num?Object.keys(S.clans).find(id=>S.clans[id].gid===d):'';
   const hits=ex?[ex]:Object.keys(S.clans).filter(id=>{const k=S.clans[id];return num?String(k.gid).startsWith(d):String(k.name).toLowerCase().includes(q)}).sort((a,b)=>String(S.clans[a].gid).localeCompare(String(S.clans[b].gid))).slice(0,30);
@@ -354,8 +373,23 @@ function renderOvl(){if(!ovl){ovl=document.createElement('div');ovl.id='ovl';doc
   ovl.innerHTML=h;document.body.classList.toggle('noscroll',!!h)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(zoom||viewP)){if(zoom)zoom=null;else viewP='';renderOvl()}});
 
+// ===== Магазин рамок =====
+function shopView(){const me_=S.players[uid],c=coins(uid),s=pst(uid),own=myFrames(uid),cur=pFrame(uid),my=ava(me_.ava,me_.nick,'');
+  const item=t=>{const r=rarOf(t),has=own.includes(t),on=cur===t,lack=r.p-c;
+    const b=on?`<button class="btn ghost" data-a="unwearf" data-id="${t}">Снять</button>`:has?`<button class="btn cy" data-a="wearf" data-id="${t}">Надеть</button>`:lack>0?`<button class="btn ghost" disabled title="Не хватает ${lack} монет">🪙 ${r.p}</button>`:`<button class="btn" data-a="buyf" data-id="${t}">Купить · 🪙 ${r.p}</button>`;
+    return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="sprev">${FR[t]?frameBox(t,my,'lg',FR_NAMES[t]):''}</div><b class="sname">${esc(FR_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${on?'<span class="sok">✓ Надета</span>':has?'<span class="sok mut">Куплена</span>':''}${b}</div></div>`};
+  return`<div class="card shophead"><div class="who2">${pava(uid,'xl')}<div><h2 style="margin:0">Магазин рамок</h2><p class="mut" style="margin:4px 0 0">Рамка для вашей личной аватарки — её видят все в чатах, составе, рейтинге и профиле.</p></div></div>
+    <div class="stats"><div><b>🪙 ${c}</b>монет</div><div><b>⭐ ${s.pts}</b>рейтинг</div><div><b>${s.w}</b>победы</div><div><b>${s.l}</b>поражения</div></div>
+    <p class="mut" style="margin:8px 0 0">За каждую подтверждённую победу вашей гильдии: <b>+${COIN_WIN} монет</b> и <b>+${PTS_WIN}</b> к рейтингу. За поражение: <b>−${PTS_LOSS}</b> к рейтингу (если рейтинг 0 — ничего не меняется).</p></div>
+    ${RAR.map((r,i)=>`<div class="card"><h2 style="color:${r.c}">${r.n} <span class="mut" style="font-size:15px">· 🪙 ${r.p}</span></h2><div class="sgrid">${[0,1,2,3,4].map(k=>item(i*5+k)).join('')}</div></div>`).join('')}`}
+function playersTop(){const rows=Object.keys(S.players).map(id=>({id,...pst(id)})).filter(r=>r.w+r.l>0).sort((a,b)=>b.pts-a.pts||b.w-a.w||a.l-b.l).slice(0,50);
+  return`<div class="card"><h2>Рейтинг игроков</h2><p class="mut">Победа гильдии: +${PTS_WIN} каждому участнику, поражение: −${PTS_LOSS} (не ниже 0).</p>
+  ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Игрок</th><th>Гильдия</th><th class="r">Рейтинг</th><th class="r">П</th><th class="r">Пр</th></tr></thead><tbody>${rows.map((r,i)=>{const p=S.players[r.id],cl=clanOf(r.id);
+    return`<tr${r.id===uid?' class="mine"':''}><td>${i+1}</td><td><div class="who2">${pava(r.id,'sm')}<button class="lnk nk" data-a="viewp" data-id="${esc(r.id)}">${esc(p.nick)}</button></div></td><td>${cl?esc(clanName(cl)):'<span class="mut">—</span>'}</td><td class="r"><b class="pts">⭐ ${r.pts}</b></td><td class="r">${r.w}</td><td class="r">${r.l}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Пока никто не сыграл подтверждённых войн.</div>'}</div>`}
+
 function adminView(){const rows=Object.entries(S.clans),e=aEdit&&S.clans[aEdit]?aEditForm(aEdit):'';
-  return`${e}<div class="card"><h2>Гильдии</h2><p class="mut">Эта вкладка видна только владельцу сайта. Нажми «Изменить», чтобы поменять название, девиз, уровень, лидера, телефон или аватарку.</p>
+  return`${e}<div class="card"><h2>Монеты игроку</h2><p class="mut">Начислить (или списать минусом) монеты для магазина рамок.</p><form data-f="acoins" class="row"><input name="ffid" inputmode="numeric" placeholder="ID игрока (10 цифр)" required class="grow" aria-label="ID игрока"><input name="amt" type="number" required placeholder="Сколько, напр. 50 или -20" style="max-width:220px" aria-label="Количество монет"><button class="btn">Начислить</button></form><p class="err" data-err></p></div>
+  <div class="card"><h2>Гильдии</h2><p class="mut">Эта вкладка видна только владельцу сайта. Нажми «Изменить», чтобы поменять название, девиз, уровень, лидера, телефон или аватарку.</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Гильдия</th><th>Ур.</th><th>Лидер</th><th>Телефон</th><th></th></tr></thead><tbody>${rows.map(([id,k])=>{const L=S.players[k.leader],l=level(id);
   return`<tr><td><div class="who2">${framed(id,'sm')}<span><b class="name">${esc(k.name)}</b><br><span class="mut">ID ${esc(k.gid)}</span></span></div></td><td><span class="lv">${l.n}</span>${l.fixed?' <span class="mut">вручную</span>':''}</td>
   <td>${esc(L?.nick||'—')}<br><span class="mut">ID ${esc(L?.ffId||'—')}</span></td><td class="nw">${leaderPhone(id)}</td>
@@ -404,6 +438,11 @@ document.addEventListener('click',async e=>{
   if(a==='closep'){viewP='';zoom=null;return renderOvl()}
   if(a==='ftab'){fTab=id;return render()}
   if(a==='closez'){zoom=null;return renderOvl()}
+  if(a==='buyf'||a==='wearf'||a==='unwearf'){const t=+id;try{
+    if(a==='buyf'){if(myFrames(uid).includes(t))throw'Эта рамка уже ваша';const pr=rarOf(t).p;if(coins(uid)<pr)throw`Не хватает ${pr-coins(uid)} монет`;
+      await db.doc('players/'+uid).update({frames:firebase.firestore.FieldValue.arrayUnion(t),pframe:t});toast(`Рамка «${FR_NAMES[t]}» куплена и надета!`)}
+    else if(a==='wearf'){if(!myFrames(uid).includes(t))throw'Сначала купите рамку';await db.doc('players/'+uid).update({pframe:t});toast('Рамка надета')}
+    else{await db.doc('players/'+uid).update({pframe:-1});toast('Рамка снята')}}catch(x){toast(typeof x==='string'?x:'Не получилось, попробуйте ещё раз')}return}
   if(a==='aedit'){aEdit=id;render();window.scrollTo({top:0,behavior:'smooth'});return}
   if(a==='aclose'){aEdit='';return render()}
   if(a==='openg'){findG=id;viewP='';zoom=null;tab='find';render();window.scrollTo({top:0,behavior:'smooth'});return}
@@ -436,7 +475,7 @@ document.addEventListener('click',async e=>{
     else if(a==='decline')await put('wars/'+id,{status:'declined'},true);
     else if(a==='cancel')await put('wars/'+id,{status:'cancelled'},true);
     else if(a==='won'||a==='lost')await put('wars/'+id,{status:'reported',by:c,winner:a==='won'?c:(w.a===c?w.b:w.a)},true);
-    else if(a==='confirm'){await put('wars/'+id,{status:'done'},true);toast('Результат засчитан')}
+    else if(a==='confirm'){await put('wars/'+id,{status:'done',doneTs:Date.now(),ma:members(w.a).map(x=>x[0]),mb:members(w.b).map(x=>x[0])},true);toast('Результат засчитан')}
     else if(a==='dispute'){await put('wars/'+id,{status:'accepted',by:'',winner:''},true);toast('Результат оспорен')}
     else if(a==='pick'){tab='wars';render();const s=document.getElementById('wb');if(s){s.value=id;s.focus()}return}
   }catch(err){if(typeof err==='string')toast(err)}
@@ -473,6 +512,8 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
       if(upd.leader){await put('players/'+nl,{role:'leader'},true);if(S.players[cl.leader])await put('players/'+cl.leader,{role:'vice'},true)}
       if(ph)await put('contacts/'+(upd.leader||cl.leader),{phone:ph,gid:id});
       aEdit='';toast('Гильдия обновлена')}
+    else if(k==='acoins'){if(!owner)throw'Только для администратора';const hit=pByFf(digits(d.ffid)),n=Math.trunc(+d.amt);if(!hit)throw'Игрок с таким ID не найден';if(!n)throw'Введите число монет';
+      const id=hit[0];await db.doc('players/'+id).update({bonus:firebase.firestore.FieldValue.increment(n)});toast(`${n>0?'Начислено':'Списано'} ${Math.abs(n)} монет игроку ${S.players[id].nick}`);f.reset()}
     else if(k==='bio'){const bio=(d.bio||'').trim();if(len(bio)>300)throw'Не больше 300 символов';await put('players/'+uid,{bio},true);toast('Профиль сохранён')}
     else if(k==='privacy'){const m=PRIV.some(([x])=>x===d.dmFrom)?d.dmFrom:'staff';await put('players/'+uid,{dmFrom:m,dmFriends:!!d.dmFriends},true);toast('Настройки приватности сохранены')}
     else if(k==='chat'){ok=false;const text=(d.text||'').trim();if(text){await db.collection('chats/'+myClan()+'/msgs').add({uid,nick:me().nick,text,ts:Date.now()});f.reset();document.getElementById('sugg').innerHTML='';f.querySelector('input').focus()}}
