@@ -124,8 +124,17 @@ const leaderPhone=c=>{const L=S.clans[c]?.leader,ph=L&&S.contacts[L];return ph?`
 
 // ===== Аватарки: сжимаем до 128×128 и храним в базе =====
 async function pickAvatar(file){if(!file)return'';if(!/^image\//.test(file.type))throw'Нужна картинка (jpg, png)';
-  const img=await createImageBitmap(file);const N=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');
-  const s=Math.min(img.width,img.height);x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,N,N);return c.toDataURL('image/jpeg',.82)}
+  const img=await createImageBitmap(file),s=Math.min(img.width,img.height);
+  const cut=(N,q)=>{const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,N,N);return c.toDataURL('image/jpeg',q)};
+  const small=cut(256,.82);let F=Math.min(800,Math.max(256,s)),full=cut(F,.88);
+  while(full.length>900000&&F>300){F=Math.round(F*.8);full=cut(F,.84)}
+  // большая версия хранится отдельно и грузится только при увеличении аватарки
+  try{await db.doc('avafull/'+akey(small)).set({src:full,ts:Date.now()})}catch(e){}
+  return small}
+// ключ большой копии аватарки — по содержимому маленькой
+function akey(src){let h=5381;for(let i=0;i<src.length;i++)h=(h*33+src.charCodeAt(i))>>>0;return'a'+h.toString(36)+src.length.toString(36)}
+const AF={};
+async function loadFull(src){const k=akey(src);if(k in AF)return AF[k];try{const d=await db.doc('avafull/'+k).get();AF[k]=d.exists?d.data().src:''}catch(e){AF[k]=''}return AF[k]}
 
 async function put(path,data,merge){
   try{merge?await db.doc(path).update(data):await db.doc(path).set(data)}
@@ -368,7 +377,7 @@ function friendsView(){const all=tgFriends(),req=all.filter(x=>x.f.status==='pen
 // ===== Окно профиля и увеличенная аватарка =====
 let ovl=null;
 function renderOvl(){if(!ovl){ovl=document.createElement('div');ovl.id='ovl';document.body.appendChild(ovl)}let h='';
-  if(zoom)h=`<div class="ovbg"><div class="zoombox">${zoom.src?`<img src="${esc(zoom.src)}" alt="Аватар">`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
+  if(zoom)h=`<div class="ovbg"><div class="zoombox">${zoom.src?`<img src="${esc(zoom.full||zoom.src)}" alt="Аватар"${!zoom.full&&!zoom.done&&!(akey(zoom.src) in AF)?' class="zload"':''}>`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
   else if(viewP&&S.players[viewP]){const p=S.players[viewP];h=`<div class="ovbg"><div class="modal" role="dialog" aria-label="Профиль игрока"><button class="mx" data-a="closep" aria-label="Закрыть">✕</button><div class="mtitle">Профиль игрока ${viewP===uid?'<span class="mut">· это вы</span>':''}</div>${profileCard(viewP)}<div class="mfoot">${tgSeen(viewP)}</div></div></div>`}
   ovl.innerHTML=h;document.body.classList.toggle('noscroll',!!h)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(zoom||viewP)){if(zoom)zoom=null;else viewP='';renderOvl()}});
@@ -428,7 +437,8 @@ app.addEventListener('change',async e=>{const t=e.target;
 document.addEventListener('click',async e=>{
   if(e.target.classList&&e.target.classList.contains('ovbg')){if(zoom)zoom=null;else viewP='';return renderOvl()}
   const av=e.target.closest&&e.target.closest('.ava');
-  if(av&&!av.closest('button,a,label,.frpick,[data-a],.zoombox')){zoom={src:av.tagName==='IMG'?av.getAttribute('src'):'',txt:av.textContent||'?'};return renderOvl()}
+  if(av&&!av.closest('button,a,label,.frpick,[data-a],.zoombox')){const src=av.tagName==='IMG'?av.getAttribute('src'):'';zoom={src,txt:av.textContent||'?',full:src?AF[akey(src)]:''};renderOvl();
+    if(src&&!(akey(src) in AF)){const z=zoom;loadFull(src).then(f=>{if(zoom===z&&f){z.full=f;renderOvl()}else if(zoom===z){z.done=1;renderOvl()}})}return}
   const t=e.target.closest('[data-tab],[data-a]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;return render()}
   const a=t.dataset.a,id=t.dataset.id,c=myClan(),w=S.wars[id];
