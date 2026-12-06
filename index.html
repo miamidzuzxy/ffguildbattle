@@ -155,15 +155,15 @@ mark{background:var(--gold);color:#111;padding:0 1px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 6px #3ddc84;margin:0 0 1px 6px;vertical-align:middle}
 .onl{display:inline-flex;align-items:center;gap:6px;color:#9ff0c0;font-weight:700;padding:2px 10px;border:1px solid rgba(61,220,132,.35);background:rgba(61,220,132,.08)}.onl .dot{margin:0;animation:blink 2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
-.lvf{--s:56px;--g:#ff3046;position:relative;display:inline-block;width:var(--s);height:var(--s);flex:none;vertical-align:middle;margin:calc(var(--s)*.12)}
-.lvf.sm{--s:46px}.lvf.lg{--s:92px}.lvf.xl{--s:118px}
-.lvf>.ava{position:absolute;left:14%;top:14%;width:72%;height:72%;z-index:1;border:0;clip-path:none;border-radius:4px;font-size:calc(var(--s)*.24);box-shadow:0 0 0 2px rgba(0,0,0,.55)}
-.lvf .fr{position:absolute;left:-16%;top:-16%;width:132%;height:132%;z-index:2;pointer-events:none;animation:frglow 2.8s ease-in-out infinite}
+.lvf{--s:60px;--g:#ff3046;position:relative;display:inline-block;width:var(--s);height:var(--s);flex:none;vertical-align:middle;margin:calc(var(--s)*.03)}
+.lvf.sm{--s:50px}.lvf.lg{--s:100px}.lvf.xl{--s:128px}
+.lvf>.ava{position:absolute;left:var(--al,15%);top:var(--at,17%);width:var(--aw,70%);height:var(--ah,70%);z-index:1;border:0;clip-path:none;border-radius:10%;font-size:calc(var(--s)*.26);box-shadow:none;object-fit:cover}
+.lvf .fr{position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none;animation:frglow 2.8s ease-in-out infinite}
 .lvf .fr.shine{filter:brightness(2.2) saturate(.4);opacity:.85;-webkit-mask-image:linear-gradient(115deg,transparent 42%,#000 50%,transparent 58%);mask-image:linear-gradient(115deg,transparent 42%,#000 50%,transparent 58%);-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:sweep 3.6s linear infinite}
 @keyframes frglow{0%,100%{filter:drop-shadow(0 0 2px var(--g))}50%{filter:drop-shadow(0 0 9px var(--g)) brightness(1.2)}}
 @keyframes sweep{from{-webkit-mask-position:120% 0;mask-position:120% 0}to{-webkit-mask-position:-20% 0;mask-position:-20% 0}}
 .lvf.hi .fr:not(.shine){animation-duration:1.6s}
-.lvf.hi::before{content:"";position:absolute;inset:-22%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 65%,var(--g) 85%,transparent 100%);filter:blur(6px);opacity:.6;animation:spin 3s linear infinite}
+.lvf.hi::before{content:"";position:absolute;inset:-6%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 65%,var(--g) 85%,transparent 100%);filter:blur(6px);opacity:.6;animation:spin 3s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 .lvf .spk,.lvf .spk::before,.lvf .spk::after{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--g);box-shadow:0 0 6px 1px var(--g);pointer-events:none}
 .lvf .spk{left:22%;bottom:10%;animation:spk 2.4s ease-in infinite}
@@ -171,7 +171,7 @@ mark{background:var(--gold);color:#111;padding:0 1px}
 .lvf .spk::after{content:"";left:calc(var(--s)*.2);bottom:calc(var(--s)*.05);animation:spk 2.1s 1.4s ease-in infinite}
 @keyframes spk{0%{transform:translateY(0) scale(1);opacity:0}20%{opacity:1}100%{transform:translateY(calc(var(--s)*-.65)) scale(.3);opacity:0}}
 .lv{background:linear-gradient(180deg,#8fc2ff,var(--stripe));color:#0c1440}
-.crest .lvf.xl{--s:96px}
+.crest .lvf.xl{--s:104px}
 .phero{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.phero h2{font-size:32px}
 .ava.xxl{width:128px;height:128px;font-size:52px;border:3px solid var(--stripe)}
 .bio{margin-top:12px;padding:10px 12px;background:rgba(8,6,22,.5);border-left:3px solid var(--stripe);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -218,6 +218,6 @@ ul.list .n{display:inline-block;padding:0 6px;background:var(--bad);color:#fff;f
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
