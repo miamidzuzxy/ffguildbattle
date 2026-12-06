@@ -263,6 +263,14 @@ tr.mine td{background:rgba(79,157,255,.1)}
 .sbtn{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px;min-height:52px;justify-content:flex-end}
 .sbtn .btn{min-width:150px}.sbtn .btn[disabled]{opacity:.55;cursor:not-allowed}
 .sok{font-size:13px;color:#8fc0ff;font-weight:700}
+
+.mecard{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 6px;background:rgba(10,8,26,.65);border:1px solid var(--line);border-left:3px solid var(--stripe)}
+.mecol{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;gap:1px}
+.merole{font-size:11px;color:var(--mute)}
+.me .mecol .me-nk{margin:0 -6px;padding:0 6px;font-size:18px}
+.mebal{background:none;border:0;padding:0;cursor:pointer;display:flex;gap:10px;font:700 13px Rubik;color:var(--gold);letter-spacing:.02em;text-transform:none}.mebal i{font-style:normal;color:#ffd75a}.mebal:hover{filter:brightness(1.25);text-decoration:underline}
+.crest{padding-bottom:12px}.crest .lvf{margin:0}
+.crest .lvl{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:5;margin:0;clip-path:none;border-radius:11px;padding:0 12px;font-size:13px;line-height:19px;color:#1a1300;background:linear-gradient(180deg,#ffe486,#f5b300);border:2px solid #120e26;box-shadow:0 0 12px rgba(245,197,66,.55);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -298,6 +306,6 @@ tr.mine td{background:rgba(79,157,255,.1)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
