@@ -38,8 +38,8 @@ const ST={pending:'Ждёт ответа',accepted:'Принят',declined:'От
 const RN={leader:'Лидер',vice:'Вице-лидер',officer:'Офицер',player:'Игрок'},RK={leader:4,vice:3,officer:2,player:1};
 // Коды стран СНГ: [код, страна, цифр после кода]
 const CC=[['7','Россия',10],['7','Казахстан',10],['996','Кыргызстан',9],['998','Узбекистан',9],['992','Таджикистан',9],['993','Туркменистан',8],['375','Беларусь',9],['374','Армения',8],['994','Азербайджан',9],['995','Грузия',9],['373','Молдова',8],['380','Украина',9]];
-let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{}},loaded=new Set(),unsubs=[];
-let contactsMode='',contactsUnsub=null,chatClan='',chatUnsub=null,dmPair='',dmUnsub=null,dmWith='',findG='',findP='',viewP='',aEdit='',zoom=null,fTab='chats',fq='';
+let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{},sup:{},supm:[]},loaded=new Set(),unsubs=[];
+let contactsMode='',contactsUnsub=null,chatClan='',chatUnsub=null,dmPair='',dmUnsub=null,supSub='',supUnsub=null,dmWith='',findG='',findP='',viewP='',aEdit='',zoom=null,fTab='chats',fq='';
 
 function toast(t){noteEl.textContent=t;noteEl.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>noteEl.style.display='none',3600)}
 const me=()=>S.players[uid];
@@ -163,7 +163,7 @@ function render(){PST=null;DST=null;
   if(!['players','clans'].every(k=>loaded.has(k))){app.innerHTML='<div class="empty">Загружаем данные…</div>';return}
   syncSubs();renderCrest();
   const p=me();
-  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`<div class="mecard">${pava(uid,'sm')}<div class="mecol"><span class="merole">${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button><button class="mebal" data-tab="shop" title="Баланс — открыть магазин рамок">🪙 ${coins(uid)}<i>⭐ ${pst(uid).pts}</i></button></div></div>`:'')+'<button class="out" data-a="logout">Выйти</button>';
+  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`<div class="mecard">${pava(uid,'sm')}<div class="mecol"><span class="merole">${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button><button class="mebal" data-tab="shop" title="Баланс — открыть магазин рамок">🪙 ${coins(uid)}<i>⭐ ${pst(uid).pts}</i></button></div></div>`:'')+(p?bellBtn():'')+'<button class="out" data-a="logout">Выйти</button>';
   if(!p){app.innerHTML=regView();return}
   const c=myClan(),req=c&&myRank()>=2?Object.values(S.requests).filter(r=>r.clan===c).length:0;
   const inc=c&&canWar()?Object.values(S.wars).filter(w=>w.b===c&&w.status==='pending'||((w.a===c||w.b===c)&&w.status==='reported'&&w.by!==c)).length:0;
@@ -172,11 +172,11 @@ function render(){PST=null;DST=null;
   if(tab==='chat'){seen=Date.now();try{localStorage.setItem(seenKey(),seen)}catch(e){}}
   const ment=S.chat.filter(m=>m.ts>seen&&m.uid!==uid&&mentionsMe(m.text)).length;
   const T=[['clan','Моя гильдия',req]];if(c)T.push(['chat','Чат гильдии',ment]);if(roleOf(uid)==='leader')T.push(['manage','Управление',0]);
-  T.push(['wars','Войны',inc],['duels','Дуэли 1×1',duelTodo()],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
+  T.push(['wars','Войны',inc],['duels','Дуэли 1×1',duelTodo()],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['me','Профиль',0],['support',owner?'Поддержка':'🛠 Поддержка',unreadSup()]);if(owner)T.push(['admin','Админ',0]);
   if(!T.some(t=>t[0]===tab))tab='clan';
-  const V={clan:()=>clanView(c)+(c?rulesBlock(c,true):''),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,duels:duelsView,admin:adminView};
-  app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+V[tab]();
-  if(tab==='chat')scrollBox('msgs');if(tab==='friends'&&dmWith)scrollBox('dmmsgs');
+  const V={clan:()=>clanView(c)+(c?rulesBlock(c,true):''),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,duels:duelsView,support:supportView,admin:adminView};
+  app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+notifBar()+V[tab]();
+  if(tab==='chat')scrollBox('msgs');if(tab==='friends'&&dmWith)scrollBox('dmmsgs');if(tab==='support')scrollBox('supmsgs');
   renderOvl();
 }
 
@@ -257,7 +257,7 @@ function chatView(c){return`<div class="card chat"><h2>Чат гильдии <sp
   ${emoPanel('chat')}<form data-f="chat" class="row"><input name="text" maxlength="300" required autocomplete="off" placeholder="Сообщение… (@ — упомянуть)" class="grow" aria-label="Сообщение">${emoBtn('chat')}<button class="btn">Отправить</button></form></div>`}
 function scrollBox(id){const m=document.getElementById(id);if(m)m.scrollTop=m.scrollHeight}
 function refreshBox(id,html){const m=document.getElementById(id);if(!m)return;const atEnd=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=html;if(atEnd)scrollBox(id)}
-function onChat(){if(tab==='chat'&&document.getElementById('msgs')){refreshBox('msgs',msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!','chat'));try{localStorage.setItem(seenKey(),Date.now())}catch(e){}}
+function onChat(){checkNotif();if(tab==='chat'&&document.getElementById('msgs')){refreshBox('msgs',msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!','chat'));try{localStorage.setItem(seenKey(),Date.now())}catch(e){}}
   else if(tab!=='manage'){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('form')))render()}}
 function onDm(){if(dmPair)try{localStorage.setItem('dmSeen_'+uid+'_'+dmPair,Date.now())}catch(e){}refreshBox('dmmsgs',tgMsgs())}
 function showSugg(input){const box=document.getElementById('sugg');if(!box)return;const m=input.value.slice(0,input.selectionStart).match(/@([^@\n]*)$/);
@@ -458,6 +458,64 @@ async function upRules(cl,files){if(!canRules(cl))throw'Загружать пр�
     const src=await pickDoc(f);await db.doc(`kvrules/${cl}_${n}`).set({clan:cl,n,src,by:uid,ts:Date.now()});have.push(n);ok++}
   delete RUL[cl];render();if(ok)toast(ok>1?`Загружено фото: ${ok}`:'Правила загружены')}
 
+// ===== Чат техподдержки: игрок пишет администратору, администратор видит все обращения =====
+let supWith='';
+const seenSup=k=>{try{return +localStorage.getItem('supSeen_'+uid+'_'+k)||0}catch(e){return 0}};
+const supThr=()=>owner?supWith:uid;
+const unreadSup=()=>Object.entries(S.sup||{}).filter(([k,m])=>m.from!==uid&&(owner?m.from===k:true)&&m.ts>seenSup(k)&&!(tab==='support'&&supThr()===k)).length;
+function onSup(){checkNotif();const k=supThr();if(k)try{localStorage.setItem('supSeen_'+uid+'_'+k,Date.now())}catch(e){}refreshBox('supmsgs',supMsgs())}
+function supMsgs(){const arr=S.supm||[],thr=supThr();
+  if(!arr.length)return owner?'<div class="tg-hello"><b>Сообщений нет</b></div>':'<div class="tg-hello"><b>Здравствуйте! 👋</b><span>Опишите проблему или вопрос — администратор ответит здесь.</span></div>';
+  let day='';return arr.map(m=>{const mine=m.uid===uid,staff=m.uid!==thr,d=new Date(m.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});const sep=d!==day?(day=d,`<div class="tg-day">${d}</div>`):'';
+    return`${sep}<div class="tg-b${mine?' out':''}">${!mine&&staff?'<div class="sup-who">🛠 Поддержка</div>':''}${fmtMsg(m.text,[])}<span class="tg-meta">${(mine||owner)&&m.id?`<button class="mdel" data-a="supdel" data-id="${esc(m.id)}" title="Удалить сообщение" aria-label="Удалить сообщение">✕</button>`:''}${new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}${mine?'<i class="tg-ck">✓</i>':''}</span></div>`}).join('')}
+function supInput(){return`<div class="tg-in">${emoPanel('sup')}<form data-f="sup"><button type="button" class="tg-emo" data-a="emo" data-id="sup" title="Эмодзи" aria-label="Эмодзи">😊</button><input name="text" maxlength="1000" required autocomplete="off" placeholder="${owner?'Ответ игроку':'Опишите проблему…'}" aria-label="Сообщение в поддержку"><button class="tg-send" title="Отправить" aria-label="Отправить">➤</button></form></div>`}
+function supportView(){
+  if(!owner)return`<div class="tg one"><section class="tg-main"><div class="tg-head"><span class="sup-ic">🛠</span><div class="grow"><b class="tg-name">Техподдержка</b><br><span class="tg-st">Ответ администратора придёт сюда · переписку видите только вы и администратор</span></div></div>
+    <div class="tg-msgs" id="supmsgs">${supMsgs()}</div>${supInput()}</section></div>`;
+  const th=Object.entries(S.sup||{}).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
+  const list=th.length?th.map(([k,m])=>{const p=S.players[k],nw=m.from===k&&m.ts>seenSup(k)&&k!==supWith;
+    return`<li class="tg-item${k===supWith?' on':''}${nw?' unread':''}" data-a="supopen" data-id="${esc(k)}">${tgAv(k)}<div class="tg-mid"><div class="tg-top"><b>${esc(p?.nick||'Игрок')}</b><span class="tg-time">${tgTime(m.ts)}</span></div><div class="tg-bot"><span class="tg-prev">${m.from!==k?'<span class="tg-you">Вы: </span>':''}${esc(m.last||'')}</span>${nw?'<span class="tg-badge">1</span>':''}</div></div></li>`}).join(''):'<li class="tg-none">Обращений пока нет</li>';
+  const p=supWith&&S.players[supWith];
+  const main=supWith?`<div class="tg-head">${tgAv(supWith)}<div class="grow">${p?`<button class="lnk nk tg-name" data-a="viewp" data-id="${esc(supWith)}">${esc(p.nick)}</button>`:'<b>Игрок</b>'}<br>${p?`<span class="tg-st">ID ${esc(p.ffId)}${clanOf(supWith)?' · '+esc(clanName(clanOf(supWith))):''}</span>`:''}</div><button class="tg-x big" data-a="supclose" title="Закрыть" aria-label="Закрыть">✕</button></div>
+    <div class="tg-msgs" id="supmsgs">${supMsgs()}</div>${supInput()}`:'<div class="tg-empty"><span>Выберите обращение</span></div>';
+  return`<div class="tg"><aside class="tg-side"><div class="tg-search"><b class="sup-ttl">🛠 Обращения в поддержку</b></div><ul class="tg-list">${list}</ul></aside><section class="tg-main">${main}</section></div>`}
+
+// ===== Уведомления: браузерные (когда вкладка свёрнута) + звук + всплывашки на сайте =====
+const NSEEN=new Set();let NREADY=false,NHID=0;const TITLE0=document.title;
+const nOn=()=>{try{return localStorage.getItem('notif_'+uid)!=='off'}catch(e){return true}};
+const nPerm=()=>('Notification' in window)?Notification.permission:'unsupported';
+let swReg=null;if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{});
+function beep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=beep.c||(beep.c=new C()),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(880,c.currentTime);o.frequency.setValueAtTime(1320,c.currentTime+.09);g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.18,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.28);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.3)}catch(e){}}
+function pushN(title,body,to){if(!nOn())return;beep();
+  if(document.hidden){NHID++;document.title=`(${NHID}) ${TITLE0}`}
+  if(document.hidden&&nPerm()==='granted'){const opt={body,icon:'photo_2026-12-04_02-20-28.jpg',tag:to+':'+title,data:{to}};
+    try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();tab=to;render();n.close()}}catch(e){if(swReg)swReg.showNotification(title,opt).catch(()=>{})}}
+  else toast(`🔔 ${title}${body?' — '+body:''}`)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){NHID=0;document.title=TITLE0}});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.to){tab=e.data.to;render()}});
+function checkNotif(){if(!uid||!S.players[uid])return;const ev=[],c=myClan(),nk=id=>S.players[id]?.nick||'Игрок',cut=s=>String(s||'').slice(0,90);
+  for(const[k,m]of Object.entries(S.convs||{}))if(m.from!==uid&&!(tab==='friends'&&dmPair===k&&!document.hidden))ev.push(['dm'+k+m.ts,'Сообщение от '+nk(m.from),cut(m.last),'friends']);
+  for(const m of S.chat||[])if(m.uid!==uid&&mentionsMe(m.text)&&!(tab==='chat'&&!document.hidden))ev.push(['ch'+m.id,nk(m.uid)+' упомянул(а) вас в чате гильдии',cut(m.text),'chat']);
+  for(const[k,f]of Object.entries(S.friends||{}))if(f.status==='pending'&&f.from!==uid)ev.push(['fr'+k,'Заявка в друзья',nk(f.from)+' хочет добавить вас в друзья','friends']);
+  if(c&&canWar())for(const[k,w]of Object.entries(S.wars||{})){if(w.b===c&&w.status==='pending')ev.push(['wp'+k,'Вызов на войну!',`Гильдия ${clanName(w.a)} бросила вам вызов${w.sex==='f'?' (женский состав)':''}`,'wars']);
+    if(w.status==='accepted'&&w.a===c)ev.push(['wa'+k,'Вызов принят',`${clanName(w.b)} приняли ваш вызов на войну`,'wars']);
+    if(w.status==='reported'&&w.by!==c&&(w.a===c||w.b===c))ev.push(['wr'+k+w.winner,'Подтвердите результат войны',`Соперник заявил победу: ${clanName(w.winner)}`,'wars'])}
+  for(const[k,d]of Object.entries(S.duels||{})){if(d.b===uid&&d.status==='pending')ev.push(['dp'+k,'Вызов на 1×1!',nk(d.a)+' вызывает вас на дуэль'+(d.sex==='f'?' (женский)':''),'duels']);
+    if(d.a===uid&&d.status==='accepted')ev.push(['da'+k,'Дуэль принята',nk(d.b)+' принял(а) ваш вызов 1×1','duels']);
+    if(d.status==='reported'&&d.by!==uid&&(d.a===uid||d.b===uid))ev.push(['dr'+k+d.winner,'Подтвердите результат дуэли',`Соперник заявил: победил ${d.winner===uid?'вы':nk(d.winner)}`,'duels'])}
+  if(c&&myRank()>=2)for(const[k,r]of Object.entries(S.requests||{}))if(r.clan===c)ev.push(['rq'+k,'Заявка в гильдию',nk(k)+' хочет вступить в гильдию','clan']);
+  for(const[k,m]of Object.entries(S.sup||{}))if(m.from!==uid&&(owner?m.from===k:true)&&!(tab==='support'&&supThr()===k&&!document.hidden))ev.push(['sp'+k+m.ts,owner?'Обращение в поддержку от '+nk(k):'Ответ техподдержки',cut(m.last),'support']);
+  const fresh=ev.filter(e=>!NSEEN.has(e[0]));fresh.forEach(e=>NSEEN.add(e[0]));if(!NREADY)return;
+  if(fresh.length>3)pushN(`Новых уведомлений: ${fresh.length}`,fresh.slice(0,3).map(e=>e[1]).join(' · '),fresh[0][3]);else fresh.forEach(e=>pushN(e[1],e[2],e[3]))}
+async function bellToggle(){if(nPerm()==='default'){const r=await Notification.requestPermission();try{localStorage.setItem('notif_'+uid,'on')}catch(e){}toast(r==='granted'?'Уведомления включены 🔔':'Браузер запретил уведомления — включите их в настройках сайта (значок замка слева от адреса)');return render()}
+  if(nPerm()==='denied'&&nOn()){toast('Браузер блокирует уведомления. Разрешите их: значок замка слева от адреса → Уведомления → Разрешить');return}
+  const on=!nOn();try{localStorage.setItem('notif_'+uid,on?'on':'off')}catch(e){}toast(on?'Уведомления включены 🔔':'Уведомления выключены 🔕');render()}
+// Запрос разрешения: баннер на сайте + системный запрос браузера при первом нажатии на странице
+const nLater=()=>{try{return +localStorage.getItem('nlater_'+uid)>Date.now()}catch(e){return false}};
+function askNotif(){if(nPerm()!=='default')return;const h=()=>{document.removeEventListener('pointerdown',h,true);if(nPerm()==='default')Notification.requestPermission().then(r=>{if(r==='granted'){try{localStorage.setItem('notif_'+uid,'on')}catch(e){}toast('Уведомления включены 🔔')}render()}).catch(()=>{})};document.addEventListener('pointerdown',h,true)}
+const notifBar=()=>nPerm()==='default'&&!nLater()?`<div class="nbar" role="status"><span class="nbi">🔔</span><div class="grow"><b>Включите уведомления</b><br><span class="mut">Узнавайте сразу о сообщениях, вызовах на войну и 1×1, заявках и ответах поддержки.</span></div><button class="btn" data-a="bell">Разрешить</button><button class="btn ghost" data-a="nlater">Не сейчас</button></div>`:'';
+const bellBtn=()=>{const on=nOn()&&nPerm()!=='denied',ask=nPerm()==='default';return`<button class="bell${on?'':' off'}${ask?' ask':''}" data-a="bell" title="${ask?'Включить уведомления':on?'Уведомления включены — нажмите, чтобы выключить':'Уведомления выключены'}" aria-label="Уведомления">${on?'🔔':'🔕'}</button>`};
+
 function adminView(){const rows=Object.entries(S.clans),e=aEdit&&S.clans[aEdit]?aEditForm(aEdit):'';
   return`${e}<div class="card"><h2>Монеты игроку</h2><p class="mut">Начислить (или списать минусом) монеты для магазина рамок.</p><form data-f="acoins" class="row"><input name="ffid" inputmode="numeric" placeholder="ID игрока (10 цифр)" required class="grow" aria-label="ID игрока"><input name="amt" type="number" required placeholder="Сколько, напр. 50 или -20" style="max-width:220px" aria-label="Количество монет"><button class="btn">Начислить</button></form><p class="err" data-err></p></div>
   <div class="card"><h2>Гильдии</h2><p class="mut">Эта вкладка видна только владельцу сайта. Нажми «Изменить», чтобы поменять название, девиз, уровень, лидера, телефон или аватарку.</p>
@@ -511,6 +569,11 @@ document.addEventListener('click',async e=>{
   if(a==='closep'){viewP='';zoom=null;return renderOvl()}
   if(a==='ftab'){fTab=id;return render()}
   if(a==='closez'){zoom=null;return renderOvl()}
+  if(a==='bell')return bellToggle();
+  if(a==='nlater'){try{localStorage.setItem('nlater_'+uid,Date.now()+3*864e5)}catch(e){}return render()}
+  if(a==='supopen'){supWith=id;render();setTimeout(()=>document.querySelector('[data-f=sup] input')?.focus(),50);return}
+  if(a==='supclose'){supWith='';return render()}
+  if(a==='supdel'){const th=supThr();try{await db.doc('support/'+th+'/msgs/'+id).delete();toast('Сообщение удалено')}catch(e){toast('Не получилось удалить')}return}
   if(a==='zrule'){const cl=id.slice(0,id.lastIndexOf('_')),x=(RUL[cl]||[]).find(y=>y.id===id);if(x){zoom={src:x.src,full:x.src,doc:1,dl:`Правила КВ ${clanName(cl)} ${x.n+1}.jpg`};renderOvl()}return}
   if(a==='rdel'){const cl=id.slice(0,id.lastIndexOf('_'));if(!canRules(cl))return toast('Удалять правила могут только лидер и вице-лидер');try{await db.doc('kvrules/'+id).delete();delete RUL[cl];render();toast('Страница правил удалена')}catch(e){toast('Не получилось удалить')}return}
   if(a==='buyf'||a==='wearf'||a==='unwearf'){const t=+id;try{
@@ -603,8 +666,9 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
     else if(k==='bio'){const bio=(d.bio||'').trim();if(len(bio)>300)throw'Не больше 300 символов';await put('players/'+uid,{bio},true);toast('Профиль сохранён')}
     else if(k==='privacy'){const m=PRIV.some(([x])=>x===d.dmFrom)?d.dmFrom:'staff';await put('players/'+uid,{dmFrom:m,dmFriends:!!d.dmFriends},true);toast('Настройки приватности сохранены')}
     else if(k==='chat'){ok=false;const text=(d.text||'').trim();if(text){await db.collection('chats/'+myClan()+'/msgs').add({uid,nick:me().nick,text,ts:Date.now()});f.reset();document.getElementById('sugg').innerHTML='';f.querySelector('input').focus()}}
+    else if(k==='sup'){ok=false;const text=(d.text||'').trim(),th=supThr();if(text&&th){const ts=Date.now();await db.collection('support/'+th+'/msgs').add({uid,text:text.slice(0,1000),ts});await db.doc('support/'+th).set({uid:th,last:text.slice(0,80),from:uid,ts},{merge:true});f.reset();f.querySelector('input').focus()}}
     else if(k==='dm'){ok=false;const text=(d.text||'').trim();if(text&&dmWith){const pr=pairId(uid,dmWith),ts=Date.now();await db.collection('dms/'+pr+'/msgs').add({uid,text,ts});await db.doc('dms/'+pr).set({users:[uid,dmWith].sort(),last:text.slice(0,80),from:uid,ts,['by_'+uid]:true},{merge:true});f.reset();f.querySelector('input').focus()}}
-  }catch(m){ok=false;if(typeof m==='string'&&er)er.textContent=m;else if(typeof m==='string')toast(m);else if(k==='dm'||k==='chat')toast('Не удалось отправить')}finally{if(b)b.disabled=false}
+  }catch(m){ok=false;if(typeof m==='string'&&er)er.textContent=m;else if(typeof m==='string')toast(m);else if(k==='dm'||k==='chat'||k==='sup')toast('Не удалось отправить')}finally{if(b)b.disabled=false}
   if(ok)render();
 });
 
@@ -620,11 +684,15 @@ function syncSubs(){
   const pr=canDm(dmWith)?pairId(uid,dmWith):'';
   if(pr!==dmPair){dmPair=pr;if(dmUnsub)dmUnsub();dmUnsub=null;S.dm=[];
     if(pr)dmUnsub=db.collection('dms/'+pr+'/msgs').orderBy('ts').limitToLast(100).onSnapshot(s=>{S.dm=s.docs.map(d=>({...d.data(),id:d.id}));onDm()},()=>{})}
+  const st=tab==='support'?supThr():'';
+  if(st!==supSub){supSub=st;if(supUnsub)supUnsub();supUnsub=null;S.supm=[];
+    if(st)supUnsub=db.collection('support/'+st+'/msgs').orderBy('ts').limitToLast(150).onSnapshot(s=>{S.supm=s.docs.map(d=>({...d.data(),id:d.id}));onSup()},()=>{})}
 }
-function stopSubs(){unsubs.forEach(f=>f());unsubs=[];[contactsUnsub,chatUnsub,dmUnsub].forEach(f=>f&&f());contactsUnsub=chatUnsub=dmUnsub=null;contactsMode=chatClan=dmPair=''}
-function onData(k,o){S[k]=o;loaded.add(k);const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()}
+function stopSubs(){unsubs.forEach(f=>f());unsubs=[];[contactsUnsub,chatUnsub,dmUnsub,supUnsub].forEach(f=>f&&f());contactsUnsub=chatUnsub=dmUnsub=supUnsub=null;contactsMode=chatClan=dmPair=supSub=''}
+function onData(k,o){S[k]=o;loaded.add(k);checkNotif();const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()}
 auth.onAuthStateChanged(u=>{
-  stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{}};findG=findP=viewP=dmWith='';
+  stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{},sup:{},supm:[]};findG=findP=viewP=dmWith='';
+  NREADY=false;NSEEN.clear();if(u)setTimeout(()=>{checkNotif();NREADY=true;askNotif()},5000);
   clearInterval(hb);hb=u?setInterval(beat,60000):null;if(u)setTimeout(beat,4000);
   uid=u?u.uid:null;owner=!!(u&&u.email&&ADMIN_EMAILS.includes(u.email.toLowerCase()));
   if(!u){tab='clan';render();return}
@@ -632,6 +700,7 @@ auth.onAuthStateChanged(u=>{
   const keep={clans:x=>x.name&&x.gid,players:x=>x.nick&&x.ffId};
   for(const k of ['players','clans','requests','wars'])unsubs.push(db.collection(k).onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(!keep[k]||keep[k](x))o[d.id]=x}onData(k,o)},
     err=>{app.innerHTML='<div class="empty">Не удалось загрузить данные. Обнови страницу.</div>'}));
+  unsubs.push((owner?db.collection('support').onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('sup',o)},()=>{}):db.doc('support/'+uid).onSnapshot(s=>onData('sup',s.exists?{[uid]:s.data()}:{}),()=>{})));
   unsubs.push(db.collection('duels').onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('duels',o)},()=>{}));
   unsubs.push(db.collection('friends').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('friends',o)},()=>{}));
   unsubs.push(db.collection('dms').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('convs',o)},()=>{}));
