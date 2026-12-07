@@ -272,6 +272,20 @@ tr.mine td{background:rgba(79,157,255,.1)}
 .crest{padding-bottom:0;gap:6px}.crest .lvf{margin:0}
 .crest .lvl{position:relative;z-index:5;margin:0;clip-path:none;border-radius:11px;padding:0 12px;font-size:13px;line-height:19px;color:#1a1300;background:linear-gradient(180deg,#ffe486,#f5b300);border:2px solid #120e26;box-shadow:0 0 12px rgba(245,197,66,.55);white-space:nowrap}
 .zoombox img.zload{filter:blur(3px) brightness(.9)}
+.duel .vs .who2{gap:8px}.duel .vs .x{margin:0 10px}
+.seg{display:flex;gap:8px}.seg label{flex:1;margin:0;cursor:pointer;position:relative}.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:9px 10px;border:1px solid var(--line);background:rgba(8,6,22,.55);font-weight:700;text-transform:none;letter-spacing:0;color:var(--mute);transition:.15s}
+.seg input:checked+span{color:#fff;border-color:var(--stripe);background:rgba(79,157,255,.18);box-shadow:0 0 0 1px var(--stripe) inset}.seg input:focus-visible+span{outline:2px solid var(--stripe)}
+.seg label:last-child input:checked+span{border-color:#ff6fb5;background:rgba(255,111,181,.16);box-shadow:0 0 0 1px #ff6fb5 inset}
+.sex{font-weight:700}.sex.m{color:#6fb4ff}.sex.f{color:#ff8cc6}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:6px}
+.rpage{margin:0;background:rgba(8,6,22,.55);border:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:6px}
+.rpage img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;cursor:zoom-in;display:block;background:#fff}
+.rpage img:hover{outline:2px solid var(--stripe)}
+.rpage figcaption{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}.rpage figcaption span{flex:1}
+.rbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rbox h4{margin:0 0 4px;font-family:Oswald;text-transform:uppercase;letter-spacing:.05em}
+.zoombox.zdoc img{width:auto;height:auto;max-width:92vw;max-height:86vh;object-fit:contain;background:#fff}
+.zoombox .zdl{position:absolute;left:0;top:-48px;z-index:2}
 </style>
 </head>
 <body>
@@ -307,6 +321,6 @@ tr.mine td{background:rgba(79,157,255,.1)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
