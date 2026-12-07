@@ -33,11 +33,12 @@ const db={doc:p=>fs.doc(p),collection:k=>fs.collection(k)};
 const app=document.getElementById('app'),meEl=document.getElementById('me'),noteEl=document.getElementById('note'),crestEl=document.getElementById('crest');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODES=['Clash Squad 4×4','Clash Squad 2×2','Battle Royale — сквады','Lone Wolf 1×1'];
+const SEXN={m:'♂ мужской',f:'♀ женский'};const sexTag=s=>SEXN[s]?`<span class="sex ${s}">${SEXN[s]}</span> · `:'';
 const ST={pending:'Ждёт ответа',accepted:'Принят',declined:'Отклонён',cancelled:'Отменён',reported:'Ждёт подтверждения',done:'Завершён'};
 const RN={leader:'Лидер',vice:'Вице-лидер',officer:'Офицер',player:'Игрок'},RK={leader:4,vice:3,officer:2,player:1};
 // Коды стран СНГ: [код, страна, цифр после кода]
 const CC=[['7','Россия',10],['7','Казахстан',10],['996','Кыргызстан',9],['998','Узбекистан',9],['992','Таджикистан',9],['993','Туркменистан',8],['375','Беларусь',9],['374','Армения',8],['994','Азербайджан',9],['995','Грузия',9],['373','Молдова',8],['380','Украина',9]];
-let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},contacts:{},friends:{},chat:[],dm:[],convs:{}},loaded=new Set(),unsubs=[];
+let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{}},loaded=new Set(),unsubs=[];
 let contactsMode='',contactsUnsub=null,chatClan='',chatUnsub=null,dmPair='',dmUnsub=null,dmWith='',findG='',findP='',viewP='',aEdit='',zoom=null,fTab='chats',fq='';
 
 function toast(t){noteEl.textContent=t;noteEl.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>noteEl.style.display='none',3600)}
@@ -157,7 +158,7 @@ function renderCrest(){if(!crestEl)return;const c=uid&&S.players[uid]?myClan():'
 function friendState(id){const f=S.friends[pairId(uid,id)];if(!f)return'';if(f.status==='accepted')return'friend';return f.from===uid?'out':'in'}
 const seenKey=()=>'chatSeen_'+uid+'_'+chatClan;
 const mentionsMe=t=>{const p=me();return p&&String(t).includes('@'+p.nick)};
-function render(){PST=null;
+function render(){PST=null;DST=null;
   if(!uid){meEl.innerHTML='';renderCrest();app.innerHTML=loginView();return}
   if(!['players','clans'].every(k=>loaded.has(k))){app.innerHTML='<div class="empty">Загружаем данные…</div>';return}
   syncSubs();renderCrest();
@@ -171,9 +172,9 @@ function render(){PST=null;
   if(tab==='chat'){seen=Date.now();try{localStorage.setItem(seenKey(),seen)}catch(e){}}
   const ment=S.chat.filter(m=>m.ts>seen&&m.uid!==uid&&mentionsMe(m.text)).length;
   const T=[['clan','Моя гильдия',req]];if(c)T.push(['chat','Чат гильдии',ment]);if(roleOf(uid)==='leader')T.push(['manage','Управление',0]);
-  T.push(['wars','Войны',inc],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
+  T.push(['wars','Войны',inc],['duels','Дуэли 1×1',duelTodo()],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['me','Профиль',0]);if(owner)T.push(['admin','Админ',0]);
   if(!T.some(t=>t[0]===tab))tab='clan';
-  const V={clan:()=>clanView(c),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,admin:adminView};
+  const V={clan:()=>clanView(c)+(c?rulesBlock(c,true):''),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,duels:duelsView,admin:adminView};
   app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+V[tab]();
   if(tab==='chat')scrollBox('msgs');if(tab==='friends'&&dmWith)scrollBox('dmmsgs');
   renderOvl();
@@ -285,7 +286,7 @@ function warCard(id,w,c){const mine=c&&(w.a===c||w.b===c),boss=canWar(),other=w.
     else if(w.status==='reported'&&w.by!==c)act=`<span class="mut grow">Соперник заявил победу: ${esc(clanName(w.winner))}</span><button class="btn" data-a="confirm" data-id="${esc(id)}">Подтвердить</button><button class="btn ghost" data-a="dispute" data-id="${esc(id)}">Оспорить</button>`;
     else if(w.status==='reported')act='<span class="mut">Ждём, пока соперник подтвердит результат</span>';}
   return`<div class="war"><div class="vs">${badge(w.a)}<span class="x">VS</span>${badge(w.b)}<span class="grow"></span><span class="st ${esc(w.status)}">${ST[w.status]||''}</span></div>
-  <div class="mut" style="margin-top:6px">ID ${esc(gidOf(w.a))} vs ${esc(gidOf(w.b))} · ${esc(w.mode)} · до ${esc(w.bo)} побед · ${fmt(w.when)}</div>
+  <div class="mut" style="margin-top:6px">${sexTag(w.sex)}ID ${esc(gidOf(w.a))} vs ${esc(gidOf(w.b))} · ${esc(w.mode)} · до ${esc(w.bo)} побед · ${fmt(w.when)}</div>
   ${mine&&canPhones()&&other&&S.clans[other]?`<div class="mut" style="margin-top:4px">Телефон лидера соперника: ${leaderPhone(other)}</div>`:''}
   ${w.msg?`<p style="margin:8px 0 0">«${esc(w.msg)}»</p>`:''}${act?`<div class="row end">${act}</div>`:''}</div>`}
 const histRow=w=>`<li class="hist">${badge(w.a)}<span class="x">VS</span>${badge(w.b)}<span class="grow"></span><span class="st done">Завершён</span></li>`;
@@ -295,6 +296,7 @@ function warsView(c){const all=Object.entries(S.wars).sort((x,y)=>(y[1].ts||0)-(
   const others=Object.entries(S.clans).filter(([id])=>id!==c);
   const form=!c?'<div class="empty">Вступи в гильдию или зарегистрируй свою.</div>':!canWar()?'<div class="empty">Вызывать на войну могут лидер, вице-лидер и офицеры.</div>':!others.length?'<div class="empty">Других гильдий пока нет.</div>':
   `<form data-f="war"><label for="wb">Соперник</label><select id="wb" name="b" required>${others.map(([id,k])=>`<option value="${esc(id)}">${esc(k.name)} · ID ${esc(k.gid)}</option>`).join('')}</select>
+  <label for="wsx">Состав</label><div class="seg" id="wsx"><label><input type="radio" name="sex" value="m" checked><span>♂ Мужской</span></label><label><input type="radio" name="sex" value="f"><span>♀ Женский</span></label></div>
   <label for="wm">Режим</label><select id="wm" name="mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select>
   <div class="row"><div class="grow"><label for="wo">Играем до</label><select id="wo" name="bo"><option>1</option><option selected>2</option><option>3</option></select></div>
   <div class="grow"><label for="ww">Когда</label><input id="ww" type="datetime-local" name="when"></div></div>
@@ -306,16 +308,18 @@ function warsView(c){const all=Object.entries(S.wars).sort((x,y)=>(y[1].ts||0)-(
 function topView(c){const rows=Object.entries(S.clans).map(([id,k])=>({id,k,...record(id),m:members(id).length,lv:level(id)})).sort((a,b)=>b.w-a.w||a.l-b.l),ph=canPhones();
   return`<div class="card"><h2>Рейтинг гильдий</h2><p class="mut">Считаются только войны, результат которых подтвердили обе стороны.</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Гильдия</th><th>Ур.</th><th class="r">Состав</th><th class="r">П</th><th class="r">Пр</th><th>Лидер</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><div class="who2">${framed(r.id,'sm')}<span><button class="lnk name" data-a="openg" data-id="${esc(r.k.gid)}" title="Открыть гильдию">${esc(r.k.name)}</button><br><span class="mut">ID ${esc(r.k.gid)}</span></span></div></td><td><span class="lv">${r.lv.n}</span></td><td class="r">${r.m}/${MAX}</td><td class="r">${r.w}</td><td class="r">${r.l}</td>
-  <td>${leaderCell(r.k.leader)}</td><td class="r">${canWar()&&r.id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(r.id)}">Вызвать</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Гильдий пока нет.</div>'}</div>`+playersTop()}
+  <td>${leaderCell(r.k.leader)}</td><td class="r">${canWar()&&r.id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(r.id)}">Вызвать</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Гильдий пока нет.</div>'}</div>`+duelTop()+playersTop()}
 
 // ===== Поиск (с подбором по мере ввода) =====
 function guildCard(id,c){const k=S.clans[id],r=record(id),l=level(id),L=S.players[k.leader],ms=members(id);
   return`<div class="war"><div class="clanhead">${framed(id,'lg')}<div><h3 style="margin:0" class="name">${esc(k.name)}</h3><span class="mut">ID ${esc(k.gid)} · ур. ${l.n} ${l.name} · ${ms.length}/${MAX} · ${ms.filter(([pid])=>isOn(pid)).length} онлайн · ${r.w} П / ${r.l} Пр</span>${k.desc?`<p class="motto">${esc(k.desc)}</p>`:''}</div></div>
   <p class="mut" style="margin:8px 0 0">Лидер: ${L?`<button class="lnk" data-a="viewp" data-id="${esc(k.leader)}">${esc(L.nick)}</button>`:'—'}${canPhones()?` · телефон: ${leaderPhone(id)}`:''}</p>
   <ul class="list">${ms.slice(0,MAX).map(([pid,p])=>`<li>${pava(pid,'sm')}<span class="grow"><button class="lnk" data-a="viewp" data-id="${esc(pid)}">${esc(p.nick)}</button>${dot(pid)} <span class="role ${roleOf(pid)}">${RN[roleOf(pid)]}</span></span></li>`).join('')}</ul>
+  ${rulesBlock(id,false)}
   <div class="row end">${!c&&!S.requests[uid]&&ms.length<MAX?`<button class="btn" data-a="joinid" data-id="${esc(id)}">Подать заявку</button>`:''}${canWar()&&c&&id!==c?`<button class="btn cy" data-a="pick" data-id="${esc(id)}">Вызвать на войну</button>`:''}</div></div>`}
 function pActions(id){if(!id||id===uid||!S.players[id])return'';const fs_=friendState(id),b=[];
   if(canDm(id))b.push(`<button class="btn" data-a="dm" data-id="${esc(id)}">Написать</button>`);
+  b.push(`<button class="btn ghost" data-a="dpick" data-id="${esc(id)}">⚔ Вызвать 1×1</button>`);
   if(fs_==='')b.push(`<button class="btn cy" data-a="fadd" data-id="${esc(id)}">В друзья</button>`);else if(fs_==='out')b.push('<span class="mut">Заявка в друзья отправлена</span>');else if(fs_==='in')b.push(`<button class="btn cy" data-a="facc" data-id="${esc(id)}">Принять в друзья</button>`);
   return b.join('')}
 function leaderCell(id){const p=S.players[id];if(!p)return'<span class="mut">—</span>';
@@ -377,7 +381,7 @@ function friendsView(){const all=tgFriends(),req=all.filter(x=>x.f.status==='pen
 // ===== Окно профиля и увеличенная аватарка =====
 let ovl=null;
 function renderOvl(){if(!ovl){ovl=document.createElement('div');ovl.id='ovl';document.body.appendChild(ovl)}let h='';
-  if(zoom)h=`<div class="ovbg"><div class="zoombox">${zoom.src?`<img src="${esc(zoom.full||zoom.src)}" alt="Аватар"${!zoom.full&&!zoom.done&&!(akey(zoom.src) in AF)?' class="zload"':''}>`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
+  if(zoom)h=`<div class="ovbg"><div class="zoombox${zoom.doc?' zdoc':''}">${zoom.dl?`<a class="btn zdl" href="${esc(zoom.src)}" download="${esc(zoom.dl)}">⬇ Скачать</a>`:''}${zoom.src?`<img src="${esc(zoom.full||zoom.src)}" alt="Аватар"${!zoom.full&&!zoom.done&&!(akey(zoom.src) in AF)?' class="zload"':''}>`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
   else if(viewP&&S.players[viewP]){const p=S.players[viewP];h=`<div class="ovbg"><div class="modal" role="dialog" aria-label="Профиль игрока"><button class="mx" data-a="closep" aria-label="Закрыть">✕</button><div class="mtitle">Профиль игрока ${viewP===uid?'<span class="mut">· это вы</span>':''}</div>${profileCard(viewP)}<div class="mfoot">${tgSeen(viewP)}</div></div></div>`}
   ovl.innerHTML=h;document.body.classList.toggle('noscroll',!!h)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(zoom||viewP)){if(zoom)zoom=null;else viewP='';renderOvl()}});
@@ -395,6 +399,64 @@ function playersTop(){const rows=Object.keys(S.players).map(id=>({id,...pst(id)}
   return`<div class="card"><h2>Рейтинг игроков</h2><p class="mut">Победа гильдии: +${PTS_WIN} каждому участнику, поражение: −${PTS_LOSS} (не ниже 0).</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Игрок</th><th>Гильдия</th><th class="r">Рейтинг</th><th class="r">П</th><th class="r">Пр</th></tr></thead><tbody>${rows.map((r,i)=>{const p=S.players[r.id],cl=clanOf(r.id);
     return`<tr${r.id===uid?' class="mine"':''}><td>${i+1}</td><td><div class="who2">${pava(r.id,'sm')}<button class="lnk nk" data-a="viewp" data-id="${esc(r.id)}">${esc(p.nick)}</button></div></td><td>${cl?esc(clanName(cl)):'<span class="mut">—</span>'}</td><td class="r"><b class="pts">⭐ ${r.pts}</b></td><td class="r">${r.w}</td><td class="r">${r.l}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Пока никто не сыграл подтверждённых войн.</div>'}</div>`}
+
+// ===== Дуэли 1×1 (личный рейтинг: победа +2, поражение −1, не ниже 0) =====
+const DMODES=['Lone Wolf 1×1','Clash Squad 1×1','Тренировка 1×1'];
+let DST=null;
+function dStats(){if(DST)return DST;const m={},g=id=>m[id]||(m[id]={pts:0,w:0,l:0});
+  const done=Object.values(S.duels||{}).filter(d=>d.status==='done'&&d.winner).sort((x,y)=>(x.doneTs||x.ts||0)-(y.doneTs||y.ts||0));
+  for(const d of done){const lo=d.winner===d.a?d.b:d.a,W=g(d.winner),L=g(lo);W.pts+=PTS_WIN;W.w++;L.pts=Math.max(0,L.pts-PTS_LOSS);L.l++}
+  return DST=m}
+const dst=id=>dStats()[id]||{pts:0,w:0,l:0};
+const myDuels=()=>Object.entries(S.duels||{}).filter(([,d])=>d.a===uid||d.b===uid).sort((x,y)=>(y[1].ts||0)-(x[1].ts||0));
+const duelTodo=()=>myDuels().filter(([,d])=>(d.status==='pending'&&d.b===uid)||(d.status==='reported'&&d.by!==uid)).length;
+const pName=id=>S.players[id]?esc(S.players[id].nick):'игрок';
+const pLink=id=>S.players[id]?`<div class="who2">${pava(id,'sm')}<button class="lnk nk" data-a="viewp" data-id="${esc(id)}">${esc(S.players[id].nick)}</button></div>`:'<span class="mut">игрок удалён</span>';
+function duelCard(id,d){const other=d.a===uid?d.b:d.a;let act='';
+  if(d.status==='pending'&&d.b===uid)act=`<button class="btn" data-a="dacc" data-id="${esc(id)}">Принять вызов</button><button class="btn ghost" data-a="ddec" data-id="${esc(id)}">Отклонить</button>`;
+  else if(d.status==='pending')act=`<span class="mut grow">Ждём ответа соперника</span><button class="btn ghost" data-a="dcan" data-id="${esc(id)}">Отменить вызов</button>`;
+  else if(d.status==='accepted')act=`<span class="mut grow">Кто победил?</span><button class="btn" data-a="dwon" data-id="${esc(id)}">Я</button><button class="btn ghost" data-a="dlost" data-id="${esc(id)}">${pName(other)}</button>`;
+  else if(d.status==='reported'&&d.by!==uid)act=`<span class="mut grow">Соперник заявил: победил ${d.winner===uid?'ты':pName(d.winner)}</span><button class="btn" data-a="dconf" data-id="${esc(id)}">Подтвердить</button><button class="btn ghost" data-a="ddisp" data-id="${esc(id)}">Оспорить</button>`;
+  else if(d.status==='reported')act='<span class="mut">Ждём, пока соперник подтвердит результат</span>';
+  return`<div class="war duel"><div class="vs">${pLink(d.a)}<span class="x">VS</span>${pLink(d.b)}<span class="grow"></span><span class="st ${esc(d.status)}">${ST[d.status]||''}</span></div>
+  <div class="mut" style="margin-top:6px">${sexTag(d.sex)}${esc(d.mode||'1×1')} · до ${esc(d.bo||1)} побед · ${fmt(d.when)}</div>
+  ${d.msg?`<p style="margin:8px 0 0">«${esc(d.msg)}»</p>`:''}${act?`<div class="row end">${act}</div>`:''}</div>`}
+function duelTop(){const rows=Object.keys(S.players).map(id=>({id,...dst(id)})).filter(r=>r.w+r.l>0).sort((a,b)=>b.pts-a.pts||b.w-a.w||a.l-b.l).slice(0,50);
+  return`<div class="card"><h2>Рейтинг 1×1</h2><p class="mut">Только личные дуэли. Победа: +${PTS_WIN}, поражение: −${PTS_LOSS} (если 0 — ничего не меняется).</p>
+  ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Игрок</th><th>Гильдия</th><th class="r">Рейтинг</th><th class="r">П</th><th class="r">Пр</th><th></th></tr></thead><tbody>${rows.map((r,i)=>{const cl=clanOf(r.id);
+    return`<tr${r.id===uid?' class="mine"':''}><td>${i+1}</td><td>${pLink(r.id)}</td><td>${cl?esc(clanName(cl)):'<span class="mut">—</span>'}</td><td class="r"><b class="pts">⭐ ${r.pts}</b></td><td class="r">${r.w}</td><td class="r">${r.l}</td><td class="r">${r.id!==uid?`<button class="btn mini" data-a="dpick" data-id="${esc(r.id)}">Вызвать 1×1</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Пока никто не сыграл дуэлей. Будь первым!</div>'}</div>`}
+function duelsView(){const all=myDuels(),fin=['done','declined','cancelled'],act=all.filter(([,d])=>!fin.includes(d.status)),hist=all.filter(([,d])=>d.status==='done').slice(0,20),s=dst(uid);
+  return`<div class="grid two"><div class="card"><h2>Вызвать на 1×1</h2>
+  <div class="stats" style="margin-bottom:12px"><div><b>⭐ ${s.pts}</b>рейтинг 1×1</div><div><b>${s.w}</b>победы</div><div><b>${s.l}</b>поражения</div></div>
+  <form data-f="duel"><label for="dff">ID соперника</label><input id="dff" name="ff" inputmode="numeric" maxlength="10" required placeholder="10 цифр — ID игрока в Free Fire" autocomplete="off">
+  <label for="dsx">Состав</label><div class="seg" id="dsx"><label><input type="radio" name="sex" value="m" checked><span>♂ Мужской</span></label><label><input type="radio" name="sex" value="f"><span>♀ Женский</span></label></div>
+  <label for="dmo">Режим</label><select id="dmo" name="mode">${DMODES.map(m=>`<option>${m}</option>`).join('')}</select>
+  <div class="row"><div class="grow"><label for="dbo">Играем до</label><select id="dbo" name="bo"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></div>
+  <div class="grow"><label for="dwh">Когда</label><input id="dwh" type="datetime-local" name="when"></div></div>
+  <label for="dms">Сообщение</label><input id="dms" name="msg" maxlength="120" placeholder="Например: жду в 20:00, без читов" autocomplete="off">
+  <button class="btn" style="margin-top:12px">Отправить вызов</button><p class="err" data-err></p></form>
+  <p class="mut" style="margin:10px 0 0">Подсказка: вызвать можно и из профиля игрока или из таблицы рейтинга.</p></div>
+  <div class="card"><h2>Мои дуэли</h2>${act.length?act.map(([id,d])=>duelCard(id,d)).join(''):'<div class="empty">Активных дуэлей нет.</div>'}
+  ${hist.length?`<h3>История</h3><ul class="list">${hist.map(([,d])=>`<li class="hist">${pLink(d.a)}<span class="x">VS</span>${pLink(d.b)}<span class="grow"></span><span class="st ${d.winner===uid?'done':'declined'}">${d.winner===uid?'Победа':'Поражение'}</span></li>`).join('')}</ul>`:''}</div></div>
+  ${duelTop()}`}
+
+// ===== Правила КВ (фото): загружают лидер и вице-лидер, смотрят и скачивают все =====
+const RUL={},RMAX=4;
+function getRules(cl){if(RUL[cl]!==undefined)return RUL[cl];RUL[cl]=null;
+  db.collection('kvrules').where('clan','==',cl).get().then(s=>{RUL[cl]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);render()}).catch(()=>{RUL[cl]=[];render()});return null}
+const canRules=cl=>owner||(myClan()===cl&&['leader','vice'].includes(roleOf(uid)));
+function rulesBlock(cl,big){const r=getRules(cl),ed=canRules(cl),nm=clanName(cl);
+  const list=r===null?'<div class="mut">Загружаем правила…</div>':!r.length?`<div class="mut">${ed?'Правила ещё не загружены. Загрузите фото правил — их увидят все, кто смотрит гильдию.':'Гильдия ещё не загрузила правила КВ.'}</div>`:
+    `<div class="rgrid">${r.map(x=>`<figure class="rpage"><img src="${esc(x.src)}" alt="Правила КВ, страница ${x.n+1}" data-a="zrule" data-id="${esc(x.id)}" title="Открыть крупно"><figcaption><span>Стр. ${x.n+1}</span><a class="btn ghost mini" href="${esc(x.src)}" download="Правила КВ ${esc(nm)} ${x.n+1}.jpg">⬇ Скачать</a>${ed?`<button class="btn ghost mini" data-a="rdel" data-id="${esc(x.id)}" title="Удалить страницу" aria-label="Удалить страницу">✕</button>`:''}</figcaption></figure>`).join('')}</div>`;
+  const up=ed&&r&&r.length<RMAX?`<label class="btn ${r.length?'ghost':''} file">📷 Загрузить фото правил<input type="file" accept="image/*" data-up="rules" data-id="${esc(cl)}" multiple hidden></label><span class="mut"> до ${RMAX} фото · видят все, загружают только лидер и вице-лидер</span>`:'';
+  return big?`<div class="card"><h2>Правила КВ</h2>${list}${up?`<div class="row" style="margin-top:12px">${up}</div>`:''}</div>`:`<div class="rbox"><h4>Правила КВ</h4>${list}${up?`<div class="row" style="margin-top:8px">${up}</div>`:''}</div>`}
+async function pickDoc(file){if(!file||!/^image\//.test(file.type))throw'Нужна картинка (jpg, png)';const img=await createImageBitmap(file);
+  let M=1800,q=.86,out='';for(let i=0;i<8;i++){const k=Math.min(1,M/Math.max(img.width,img.height)),w=Math.round(img.width*k),h=Math.round(img.height*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(img,0,0,w,h);out=c.toDataURL('image/jpeg',q);if(out.length<940000)return out;M=Math.round(M*.85);q=Math.max(.7,q-.04)}
+  throw'Фото слишком большое'}
+async function upRules(cl,files){if(!canRules(cl))throw'Загружать правила могут только лидер и вице-лидер';const have=(RUL[cl]||[]).map(x=>x.n);let ok=0;
+  for(const f of [...files]){let n=0;while(have.includes(n))n++;if(n>=RMAX){toast(`Можно не больше ${RMAX} фото`);break}
+    const src=await pickDoc(f);await db.doc(`kvrules/${cl}_${n}`).set({clan:cl,n,src,by:uid,ts:Date.now()});have.push(n);ok++}
+  delete RUL[cl];render();if(ok)toast(ok>1?`Загружено фото: ${ok}`:'Правила загружены')}
 
 function adminView(){const rows=Object.entries(S.clans),e=aEdit&&S.clans[aEdit]?aEditForm(aEdit):'';
   return`${e}<div class="card"><h2>Монеты игроку</h2><p class="mut">Начислить (или списать минусом) монеты для магазина рамок.</p><form data-f="acoins" class="row"><input name="ffid" inputmode="numeric" placeholder="ID игрока (10 цифр)" required class="grow" aria-label="ID игрока"><input name="amt" type="number" required placeholder="Сколько, напр. 50 или -20" style="max-width:220px" aria-label="Количество монет"><button class="btn">Начислить</button></form><p class="err" data-err></p></div>
@@ -432,6 +494,7 @@ app.addEventListener('input',e=>{const t=e.target,f=t.form&&t.form.dataset.f;
   else if(t.matches('[data-tgq]')){fq=t.value;const b=document.getElementById('tglist');if(b)b.innerHTML=tgList()}});
 app.addEventListener('change',async e=>{const t=e.target;
   if(t.name==='role'&&t.type==='radio'){const f=t.form,lead=t.value==='leader';f.querySelector('[data-for=leader]').disabled=!lead;f.querySelector('[data-for=member]').disabled=lead}
+  else if(t.dataset.up==='rules'){try{await upRules(t.dataset.id,t.files)}catch(m){toast(typeof m==='string'?m:'Не получилось загрузить, попробуйте ещё раз')}t.value=''}
   else if(t.dataset.up){try{const a=await pickAvatar(t.files[0]);if(t.dataset.up==='me')await put('players/'+uid,{ava:a},true);else if(t.dataset.up==='aclan')await put('clans/'+t.dataset.id,{ava:a},true);else await put('clans/'+myClan(),{ava:a},true);toast('Аватарка обновлена')}catch(m){if(typeof m==='string')toast(m)}}
   else if(t.dataset.role){const id=t.dataset.role,v=t.value;try{await put('players/'+id,{role:v},true);toast('Роль изменена')}catch(x){}render()}});
 document.addEventListener('click',async e=>{
@@ -448,6 +511,8 @@ document.addEventListener('click',async e=>{
   if(a==='closep'){viewP='';zoom=null;return renderOvl()}
   if(a==='ftab'){fTab=id;return render()}
   if(a==='closez'){zoom=null;return renderOvl()}
+  if(a==='zrule'){const cl=id.slice(0,id.lastIndexOf('_')),x=(RUL[cl]||[]).find(y=>y.id===id);if(x){zoom={src:x.src,full:x.src,doc:1,dl:`Правила КВ ${clanName(cl)} ${x.n+1}.jpg`};renderOvl()}return}
+  if(a==='rdel'){const cl=id.slice(0,id.lastIndexOf('_'));if(!canRules(cl))return toast('Удалять правила могут только лидер и вице-лидер');try{await db.doc('kvrules/'+id).delete();delete RUL[cl];render();toast('Страница правил удалена')}catch(e){toast('Не получилось удалить')}return}
   if(a==='buyf'||a==='wearf'||a==='unwearf'){const t=+id;try{
     if(a==='buyf'){if(myFrames(uid).includes(t))throw'Эта рамка уже ваша';const pr=rarOf(t).p;if(coins(uid)<pr)throw`Не хватает ${pr-coins(uid)} монет`;
       await db.doc('players/'+uid).update({frames:firebase.firestore.FieldValue.arrayUnion(t),pframe:t});toast(`Рамка «${FR_NAMES[t]}» куплена и надета!`)}
@@ -487,6 +552,14 @@ document.addEventListener('click',async e=>{
     else if(a==='won'||a==='lost')await put('wars/'+id,{status:'reported',by:c,winner:a==='won'?c:(w.a===c?w.b:w.a)},true);
     else if(a==='confirm'){await put('wars/'+id,{status:'done',doneTs:Date.now(),ma:members(w.a).map(x=>x[0]),mb:members(w.b).map(x=>x[0])},true);toast('Результат засчитан')}
     else if(a==='dispute'){await put('wars/'+id,{status:'accepted',by:'',winner:''},true);toast('Результат оспорен')}
+    else if(a==='dpick'){viewP='';zoom=null;renderOvl();tab='duels';render();window.scrollTo({top:0,behavior:'smooth'});const f=document.getElementById('dff');if(f&&S.players[id]){f.value=S.players[id].ffId;f.focus()}return}
+    else if(['dacc','ddec','dcan','dwon','dlost','dconf','ddisp'].includes(a)){const d=S.duels[id];if(!d||(d.a!==uid&&d.b!==uid))throw'Дуэль не найдена';const o=d.a===uid?d.b:d.a;
+      if(a==='dacc')await put('duels/'+id,{status:'accepted'},true);
+      else if(a==='ddec')await put('duels/'+id,{status:'declined'},true);
+      else if(a==='dcan')await put('duels/'+id,{status:'cancelled'},true);
+      else if(a==='dwon'||a==='dlost')await put('duels/'+id,{status:'reported',by:uid,winner:a==='dwon'?uid:o},true);
+      else if(a==='dconf'){if(d.by===uid)throw'Результат должен подтвердить соперник';await put('duels/'+id,{status:'done',doneTs:Date.now()},true);toast('Результат дуэли засчитан')}
+      else{await put('duels/'+id,{status:'accepted',by:'',winner:''},true);toast('Результат оспорен')}}
     else if(a==='pick'){tab='wars';render();const s=document.getElementById('wb');if(s){s.value=id;s.focus()}return}
   }catch(err){if(typeof err==='string')toast(err)}
   render();
@@ -512,7 +585,10 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
       await put('clans/'+myClan(),{leader:to},true);await put('players/'+to,{role:'leader'},true);await put('players/'+uid,{role:'vice'},true);tab='clan';toast('Лидерство передано')}
     else if(k==='add'){const ff=digits(d.ffid),hit=pByFf(ff);if(members(myClan()).length>=MAX)throw`Гильдия заполнена: ${MAX}/${MAX}`;if(!hit)throw'Игрок с ID '+ff+' не зарегистрирован на сайте';if(clanOf(hit[0]))throw'Этот игрок уже состоит в гильдии';
       await put('players/'+hit[0],{clan:myClan(),role:below(roleOf(uid)).includes(d.role)?d.role:'player'},true);if(S.requests[hit[0]])await del('requests/'+hit[0]);toast(hit[1].nick+' добавлен в состав')}
-    else if(k==='war'){if(!canWar())throw'Нет прав';await put('wars/'+nid(),{a:myClan(),b:d.b,mode:d.mode,bo:d.bo,when:d.when||'',msg:(d.msg||'').trim(),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов отправлен!')}
+    else if(k==='duel'){const hit=pByFf(digits(d.ff));if(!hit)throw'Игрок с таким ID не найден';const o=hit[0];if(o===uid)throw'Нельзя вызвать самого себя';
+      if(Object.values(S.duels).some(x=>((x.a===uid&&x.b===o)||(x.a===o&&x.b===uid))&&['pending','accepted','reported'].includes(x.status)))throw'С этим игроком уже есть незавершённая дуэль';
+      await put('duels/'+nid(),{a:uid,b:o,mode:d.mode,sex:d.sex==='f'?'f':'m',bo:d.bo,when:d.when||'',msg:(d.msg||'').trim().slice(0,120),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов на 1×1 отправлен!');f.reset()}
+    else if(k==='war'){if(!canWar())throw'Нет прав';await put('wars/'+nid(),{a:myClan(),b:d.b,mode:d.mode,sex:d.sex==='f'?'f':'m',bo:d.bo,when:d.when||'',msg:(d.msg||'').trim(),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов отправлен!')}
     else if(k==='aedit'){if(!owner)throw'Только для администратора';const id=d.id,cl=S.clans[id];if(!cl)throw'Гильдия не найдена';
       const name=(d.gname||'').trim();checkName(name,28,'название гильдии');const lv=d.lvl===''?0:Math.round(+d.lvl);if(lv&&(lv<1||lv>100))throw'Уровень — от 1 до 100';
       const upd={name,desc:(d.desc||'').trim(),lvl:lv?lv:firebase.firestore.FieldValue.delete()};if(d.noava)upd.ava='';
@@ -548,7 +624,7 @@ function syncSubs(){
 function stopSubs(){unsubs.forEach(f=>f());unsubs=[];[contactsUnsub,chatUnsub,dmUnsub].forEach(f=>f&&f());contactsUnsub=chatUnsub=dmUnsub=null;contactsMode=chatClan=dmPair=''}
 function onData(k,o){S[k]=o;loaded.add(k);const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()}
 auth.onAuthStateChanged(u=>{
-  stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},contacts:{},friends:{},chat:[],dm:[],convs:{}};findG=findP=viewP=dmWith='';
+  stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{}};findG=findP=viewP=dmWith='';
   clearInterval(hb);hb=u?setInterval(beat,60000):null;if(u)setTimeout(beat,4000);
   uid=u?u.uid:null;owner=!!(u&&u.email&&ADMIN_EMAILS.includes(u.email.toLowerCase()));
   if(!u){tab='clan';render();return}
@@ -556,6 +632,7 @@ auth.onAuthStateChanged(u=>{
   const keep={clans:x=>x.name&&x.gid,players:x=>x.nick&&x.ffId};
   for(const k of ['players','clans','requests','wars'])unsubs.push(db.collection(k).onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(!keep[k]||keep[k](x))o[d.id]=x}onData(k,o)},
     err=>{app.innerHTML='<div class="empty">Не удалось загрузить данные. Обнови страницу.</div>'}));
+  unsubs.push(db.collection('duels').onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('duels',o)},()=>{}));
   unsubs.push(db.collection('friends').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('friends',o)},()=>{}));
   unsubs.push(db.collection('dms').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('convs',o)},()=>{}));
 });
