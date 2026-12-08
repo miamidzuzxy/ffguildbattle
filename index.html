@@ -416,6 +416,15 @@ tr.mine td{background:rgba(79,157,255,.1)}
 .pb17::before{background:linear-gradient(90deg,rgba(20,8,30,.5),transparent 60%),radial-gradient(ellipse at 75% 30%,rgba(255,215,100,.45),transparent 50%),linear-gradient(180deg,#2a0f45,#140726 70%,#0b0415)}
 .pb17::after{inset:-50%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,215,100,.14) 0 6deg,transparent 6deg 20deg);-webkit-mask:radial-gradient(closest-side,#000,transparent);mask:radial-gradient(closest-side,#000,transparent);animation:pbspin 40s linear infinite}
 .pb17 .pbx{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(1.6px 1.6px,#ffe08a,transparent) 0 0/34px 46px,radial-gradient(1.2px 1.2px,#fff2c2,transparent) 17px 20px/50px 60px;animation:pbup 7s linear infinite}
+/* плавность: маленькие рамки в списках не анимируются (оживают при наведении), фоны рисуются отдельным слоем */
+.pbg{contain:paint}
+.sf:not(.lg):not(.xl):not(.xxl)::before,.sf:not(.lg):not(.xl):not(.xxl)::after,.sf:not(.lg):not(.xl):not(.xxl) .sfx,.sf:not(.lg):not(.xl):not(.xxl) .sfx b{animation-play-state:paused!important}
+.sf:hover::before,.sf:hover::after,.sf:hover .sfx,.sf:hover .sfx b{animation-play-state:running!important}
+.pbg::after,.pbg .pbx{will-change:transform,opacity}
+.pb1::after,.pb16::after,.pb17::after{will-change:transform}
+.pwrap.pbg .card{backdrop-filter:none!important;background:rgba(14,10,36,.62)!important}
+.sitem,.rpage{content-visibility:auto;contain-intrinsic-size:auto 230px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -451,6 +460,6 @@ tr.mine td{background:rgba(79,157,255,.1)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
