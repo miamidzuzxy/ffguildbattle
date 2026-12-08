@@ -208,7 +208,7 @@ function regView(){return`<div class="card" style="max-width:600px;margin:0 auto
   <div class="err" data-err></div><div class="row end"><button class="btn">Зарегистрироваться</button></div></form></div>`}
 
 function profileView(p){const c=clanOf(uid),r=roleOf(uid),l=c?level(c):null,since=p.ts?new Date(p.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'—';
-  return`<div class="card phero${bgCls(uid)}">${bgX(uid)}${pava(uid,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
+  return`<div class="pwrap${bgCls(uid)}">${bgX(uid)}<div class="card phero">${pava(uid,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
   <dl class="kv"><dt>ID игрока</dt><dd>${esc(p.ffId)}</dd>
   <dt>Гильдия</dt><dd>${c?`<span class="who2">${framed(c,'sm')}<span><span class="name">${esc(clanName(c))}</span> <span class="mut">· ID ${esc(gidOf(c))}</span></span></span>`:'<span class="mut">не состоит в гильдии</span>'}</dd>
   ${c?`<dt>Роль</dt><dd><span class="role ${r}">${RN[r]}</span></dd><dt>Уровень гильдии</dt><dd>${l.n} · ${l.name}</dd>`:''}
@@ -224,7 +224,7 @@ function profileView(p){const c=clanOf(uid),r=roleOf(uid),l=c?level(c):null,sinc
   <select id="pf" name="dmFrom">${PRIV.map(([k,n])=>`<option value="${k}" ${k===(p.dmFrom||'staff')?'selected':''}>${n}</option>`).join('')}</select>
   <label class="chk"><input type="checkbox" name="dmFriends" ${p.dmFriends!==false?'checked':''}> Друзья могут писать всегда (кроме режима «Никто»)</label>
   <p class="mut">Если ты сам начал переписку, собеседник сможет тебе ответить при любой настройке.</p>
-  <div class="row end"><button class="btn">Сохранить</button></div></form></div></div>`}
+  <div class="row end"><button class="btn">Сохранить</button></div></form></div></div></div>`}
 
 function clanView(c){
   if(!c){const r=S.requests[uid];
