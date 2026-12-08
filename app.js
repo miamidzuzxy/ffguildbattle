@@ -69,11 +69,23 @@ function pStats(){if(PST)return PST;const m={},g=id=>m[id]||(m[id]={pts:0,w:0,l:
   return PST=m}
 const pst=id=>pStats()[id]||{pts:0,w:0,l:0};
 const myFrames=id=>{const f=S.players[id]?.frames;return Array.isArray(f)?f.filter(t=>Number.isInteger(t)&&t>=0&&t<20):[]};
-const spent=id=>myFrames(id).reduce((s,t)=>s+rarOf(t).p,0);
+const spent=id=>myFrames(id).reduce((s,t)=>s+rarOf(t).p,0)+myBgs(id).reduce((s,t)=>s+bgRar(t).p,0);
 const coins=id=>Math.max(0,pst(id).w*COIN_WIN+(+S.players[id]?.bonus||0)-spent(id));
 const pFrame=id=>{const t=S.players[id]?.pframe;return Number.isInteger(t)&&myFrames(id).includes(t)?t:-1};
 const PFS={'':'md',sm:'xs',lg:'lg',xl:'xl',xxl:'xl'};
-const pava=(id,cls='')=>{const p=S.players[id],ft=p?pFrame(id):-1;if(ft<0||!FR[ft])return ava(p?.ava,p?.nick,cls);return frameBox(ft,ava(p.ava,p.nick,''),PFS[cls]||'md',`Рамка «${FR_NAMES[ft]}» · ${rarOf(ft).n}`)};
+// Рамки аватара в стиле Steam: тонкие, по размеру аватарки, с анимацией
+const SF_NAMES=['Сталь','Синий неон','Красный неон','Комикс','Радужные блоки','Бесконечность','Облако','Оранжевый портал','Листва','Электро','Огненная','Глитч','Кибер','Галактика','Кристалл','Золотая корона','Дракон','Феникс','Аура тьмы','Божественная'];
+const SFX={6:'<i class="sfx"></i>',8:'<i class="sfx"></i>',15:'<i class="sfx">♛</i>',19:'<i class="sfx"></i>'};
+const sfBox=(t,inner,cls='',title='')=>`<span class="sf sf${t} ${cls}"${title?` title="${esc(title)}"`:''}>${inner}${SFX[t]||''}</span>`;
+const pava=(id,cls='')=>{const p=S.players[id],ft=p?pFrame(id):-1;if(ft<0)return ava(p?.ava,p?.nick,cls);return sfBox(ft,ava(p.ava,p.nick,cls),cls,`Рамка «${SF_NAMES[ft]}» · ${rarOf(ft).n}`)};
+// Фоны профиля в стиле Steam
+const BG_NAMES=['Ночной город','Северное сияние','Синтвейв','Звёздное небо','Лавовый поток','Глубокий океан','Сакура','Матрица','Гроза','Туманность'];
+const BGR=[0,0,1,1,1,2,2,2,3,3],BGP=[50,100,180,350];
+const bgRar=i=>({...RAR[BGR[i]],p:BGP[BGR[i]]});
+const myBgs=id=>{const f=S.players[id]?.pbgs;return Array.isArray(f)?f.filter(t=>Number.isInteger(t)&&t>=0&&t<BG_NAMES.length):[]};
+const pBg=id=>{const t=S.players[id]?.pbg;return Number.isInteger(t)&&myBgs(id).includes(t)?t:-1};
+const bgCls=id=>{const b=pBg(id);return b<0?'':` pbg pb${b}`};
+const bgX=id=>pBg(id)===8?'<i class="pbx"></i>':'';
 // Рамка гильдии: выбранная лидером (если открыта по уровню), иначе — самая новая открытая
 const frameTier=c=>{const k=S.clans[c],l=level(c);return Number.isInteger(k?.frame)&&k.frame>=0&&k.frame<=l.tier?k.frame:l.tier};
 const frameBox=(ft,inner,cls,t)=>FR[ft]?`<span class="lvf ${cls} t${ft}${ft>=15?' hi':''}" style="--g:${FR_GLOW[ft]};${frGeo(ft)}" title="${t}">${inner}<img class="fr" src="${FR[ft]}" alt=""><img class="fr shine" src="${FR[ft]}" alt="">${ft>=10?'<i class="spk"></i>':''}</span>`:`<span class="frame f1" title="${t}">${inner}</span>`;
@@ -196,7 +208,7 @@ function regView(){return`<div class="card" style="max-width:600px;margin:0 auto
   <div class="err" data-err></div><div class="row end"><button class="btn">Зарегистрироваться</button></div></form></div>`}
 
 function profileView(p){const c=clanOf(uid),r=roleOf(uid),l=c?level(c):null,since=p.ts?new Date(p.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'—';
-  return`<div class="card phero">${pava(uid,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
+  return`<div class="card phero${bgCls(uid)}">${bgX(uid)}${pava(uid,'xxl')}<div class="grow"><h2 class="name">${esc(p.nick)}</h2>
   <dl class="kv"><dt>ID игрока</dt><dd>${esc(p.ffId)}</dd>
   <dt>Гильдия</dt><dd>${c?`<span class="who2">${framed(c,'sm')}<span><span class="name">${esc(clanName(c))}</span> <span class="mut">· ID ${esc(gidOf(c))}</span></span></span>`:'<span class="mut">не состоит в гильдии</span>'}</dd>
   ${c?`<dt>Роль</dt><dd><span class="role ${r}">${RN[r]}</span></dd><dt>Уровень гильдии</dt><dd>${l.n} · ${l.name}</dd>`:''}
@@ -382,19 +394,23 @@ function friendsView(){const all=tgFriends(),req=all.filter(x=>x.f.status==='pen
 let ovl=null;
 function renderOvl(){if(!ovl){ovl=document.createElement('div');ovl.id='ovl';document.body.appendChild(ovl)}let h='';
   if(zoom)h=`<div class="ovbg"><div class="zoombox${zoom.doc?' zdoc':''}">${zoom.dl?`<a class="btn zdl" href="${esc(zoom.src)}" download="${esc(zoom.dl)}">⬇ Скачать</a>`:''}${zoom.src?`<img src="${esc(zoom.full||zoom.src)}" alt="Аватар"${!zoom.full&&!zoom.done&&!(akey(zoom.src) in AF)?' class="zload"':''}>`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
-  else if(viewP&&S.players[viewP]){const p=S.players[viewP];h=`<div class="ovbg"><div class="modal" role="dialog" aria-label="Профиль игрока"><button class="mx" data-a="closep" aria-label="Закрыть">✕</button><div class="mtitle">Профиль игрока ${viewP===uid?'<span class="mut">· это вы</span>':''}</div>${profileCard(viewP)}<div class="mfoot">${tgSeen(viewP)}</div></div></div>`}
+  else if(viewP&&S.players[viewP]){const p=S.players[viewP];h=`<div class="ovbg"><div class="modal${bgCls(viewP)}" role="dialog" aria-label="Профиль игрока">${bgX(viewP)}<button class="mx" data-a="closep" aria-label="Закрыть">✕</button><div class="mtitle">Профиль игрока ${viewP===uid?'<span class="mut">· это вы</span>':''}</div>${profileCard(viewP)}<div class="mfoot">${tgSeen(viewP)}</div></div></div>`}
   ovl.innerHTML=h;document.body.classList.toggle('noscroll',!!h)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(zoom||viewP)){if(zoom)zoom=null;else viewP='';renderOvl()}});
 
 // ===== Магазин рамок =====
-function shopView(){const me_=S.players[uid],c=coins(uid),s=pst(uid),own=myFrames(uid),cur=pFrame(uid),my=ava(me_.ava,me_.nick,'');
-  const item=t=>{const r=rarOf(t),has=own.includes(t),on=cur===t,lack=r.p-c;
-    const b=on?`<button class="btn ghost" data-a="unwearf" data-id="${t}">Снять</button>`:has?`<button class="btn cy" data-a="wearf" data-id="${t}">Надеть</button>`:lack>0?`<button class="btn ghost" disabled title="Не хватает ${lack} монет">🪙 ${r.p}</button>`:`<button class="btn" data-a="buyf" data-id="${t}">Купить · 🪙 ${r.p}</button>`;
-    return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="sprev">${FR[t]?frameBox(t,my,'lg',FR_NAMES[t]):''}</div><b class="sname">${esc(FR_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${on?'<span class="sok">✓ Надета</span>':has?'<span class="sok mut">Куплена</span>':''}${b}</div></div>`};
-  return`<div class="card shophead"><div class="who2">${pava(uid,'xl')}<div><h2 style="margin:0">Магазин рамок</h2><p class="mut" style="margin:4px 0 0">Рамка для вашей личной аватарки — её видят все в чатах, составе, рейтинге и профиле.</p></div></div>
+function shopView(){const me_=S.players[uid],c=coins(uid),s=pst(uid),own=myFrames(uid),cur=pFrame(uid),my=ava(me_.ava,me_.nick,'lg'),ob=myBgs(uid),cb=pBg(uid);
+  const btn=(on,has,lack,p,k,t)=>on?`<button class="btn ghost" data-a="unwear${k}" data-id="${t}">Снять</button>`:has?`<button class="btn cy" data-a="wear${k}" data-id="${t}">Надеть</button>`:lack>0?`<button class="btn ghost" disabled title="Не хватает ${lack} монет">🪙 ${p}</button>`:`<button class="btn" data-a="buy${k}" data-id="${t}">Купить · 🪙 ${p}</button>`;
+  const st=(on,has)=>on?'<span class="sok">✓ Надета</span>':has?'<span class="sok mut">Куплена</span>':'';
+  const item=t=>{const r=rarOf(t),has=own.includes(t),on=cur===t;
+    return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="sprev">${sfBox(t,my,'lg',SF_NAMES[t])}</div><b class="sname">${esc(SF_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${st(on,has)}${btn(on,has,r.p-c,r.p,'f',t)}</div></div>`};
+  const bitem=t=>{const r=bgRar(t),has=ob.includes(t),on=cb===t;
+    return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="bgprev pbg pb${t}">${t===8?'<i class="pbx"></i>':''}${pava(uid,'sm')}<b class="bgnick">${esc(me_.nick)}</b></div><b class="sname">${esc(BG_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${on?'<span class="sok">✓ Установлен</span>':st(on,has)}${btn(on,has,r.p-c,r.p,'b',t)}</div></div>`};
+  return`<div class="card shophead"><div class="who2">${pava(uid,'xl')}<div><h2 style="margin:0">Магазин</h2><p class="mut" style="margin:4px 0 0">Рамки для аватарки и фоны профиля — как в Steam. Их видят все: в чатах, составе, рейтинге и в вашем профиле.</p></div></div>
     <div class="stats"><div><b>🪙 ${c}</b>монет</div><div><b>⭐ ${s.pts}</b>рейтинг</div><div><b>${s.w}</b>победы</div><div><b>${s.l}</b>поражения</div></div>
     <p class="mut" style="margin:8px 0 0">За каждую подтверждённую победу вашей гильдии: <b>+${COIN_WIN} монет</b> и <b>+${PTS_WIN}</b> к рейтингу. За поражение: <b>−${PTS_LOSS}</b> к рейтингу (если рейтинг 0 — ничего не меняется).</p></div>
-    ${RAR.map((r,i)=>`<div class="card"><h2 style="color:${r.c}">${r.n} <span class="mut" style="font-size:15px">· 🪙 ${r.p}</span></h2><div class="sgrid">${[0,1,2,3,4].map(k=>item(i*5+k)).join('')}</div></div>`).join('')}`}
+    <div class="card"><h2>Рамки аватара</h2>${RAR.map((r,i)=>`<h3 style="color:${r.c}">${r.n} <span class="mut" style="font-size:14px">· 🪙 ${r.p}</span></h3><div class="sgrid">${[0,1,2,3,4].map(k=>item(i*5+k)).join('')}</div>`).join('')}</div>
+    <div class="card"><h2>Фоны профиля</h2><p class="mut">Фон показывается в вашем профиле и в окне, которое видят другие игроки, когда нажимают на ваш ник.</p><div class="sgrid">${BG_NAMES.map((_,t)=>bitem(t)).join('')}</div></div>`}
 function playersTop(){const rows=Object.keys(S.players).map(id=>({id,...pst(id)})).filter(r=>r.w+r.l>0).sort((a,b)=>b.pts-a.pts||b.w-a.w||a.l-b.l).slice(0,50);
   return`<div class="card"><h2>Рейтинг игроков</h2><p class="mut">Победа гильдии: +${PTS_WIN} каждому участнику, поражение: −${PTS_LOSS} (не ниже 0).</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Игрок</th><th>Гильдия</th><th class="r">Рейтинг</th><th class="r">П</th><th class="r">Пр</th></tr></thead><tbody>${rows.map((r,i)=>{const p=S.players[r.id],cl=clanOf(r.id);
@@ -576,9 +592,14 @@ document.addEventListener('click',async e=>{
   if(a==='supdel'){const th=supThr();try{await db.doc('support/'+th+'/msgs/'+id).delete();toast('Сообщение удалено')}catch(e){toast('Не получилось удалить')}return}
   if(a==='zrule'){const cl=id.slice(0,id.lastIndexOf('_')),x=(RUL[cl]||[]).find(y=>y.id===id);if(x){zoom={src:x.src,full:x.src,doc:1,dl:`Правила КВ ${clanName(cl)} ${x.n+1}.jpg`};renderOvl()}return}
   if(a==='rdel'){const cl=id.slice(0,id.lastIndexOf('_'));if(!canRules(cl))return toast('Удалять правила могут только лидер и вице-лидер');try{await db.doc('kvrules/'+id).delete();delete RUL[cl];render();toast('Страница правил удалена')}catch(e){toast('Не получилось удалить')}return}
+  if(a==='buyb'||a==='wearb'||a==='unwearb'){const t=+id;try{
+    if(a==='buyb'){if(myBgs(uid).includes(t))throw'Этот фон уже ваш';const pr=bgRar(t).p;if(coins(uid)<pr)throw`Не хватает ${pr-coins(uid)} монет`;
+      await db.doc('players/'+uid).update({pbgs:firebase.firestore.FieldValue.arrayUnion(t),pbg:t});toast(`Фон «${BG_NAMES[t]}» куплен и установлен!`)}
+    else if(a==='wearb'){if(!myBgs(uid).includes(t))throw'Сначала купите фон';await db.doc('players/'+uid).update({pbg:t});toast('Фон установлен')}
+    else{await db.doc('players/'+uid).update({pbg:-1});toast('Фон снят')}}catch(x){toast(typeof x==='string'?x:'Не получилось, попробуйте ещё раз')}return}
   if(a==='buyf'||a==='wearf'||a==='unwearf'){const t=+id;try{
     if(a==='buyf'){if(myFrames(uid).includes(t))throw'Эта рамка уже ваша';const pr=rarOf(t).p;if(coins(uid)<pr)throw`Не хватает ${pr-coins(uid)} монет`;
-      await db.doc('players/'+uid).update({frames:firebase.firestore.FieldValue.arrayUnion(t),pframe:t});toast(`Рамка «${FR_NAMES[t]}» куплена и надета!`)}
+      await db.doc('players/'+uid).update({frames:firebase.firestore.FieldValue.arrayUnion(t),pframe:t});toast(`Рамка «${SF_NAMES[t]}» куплена и надета!`)}
     else if(a==='wearf'){if(!myFrames(uid).includes(t))throw'Сначала купите рамку';await db.doc('players/'+uid).update({pframe:t});toast('Рамка надета')}
     else{await db.doc('players/'+uid).update({pframe:-1});toast('Рамка снята')}}catch(x){toast(typeof x==='string'?x:'Не получилось, попробуйте ещё раз')}return}
   if(a==='aedit'){aEdit=id;render();window.scrollTo({top:0,behavior:'smooth'});return}
