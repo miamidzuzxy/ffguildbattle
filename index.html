@@ -377,6 +377,45 @@ tr.mine td{background:rgba(79,157,255,.1)}
 .modal.pbg{background:#16113a}
 .bgnick{font-family:Oswald;font-size:15px;color:#fff;margin-left:8px;align-self:center;text-shadow:0 1px 3px #000;position:relative;z-index:2}
 .sitem .sprev{height:96px}
+@keyframes sfhue{to{filter:hue-rotate(360deg)}}
+@keyframes sfhaz{to{background-position:24px 0}}
+@keyframes sftw{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
+.sf20{--rb:repeating-conic-gradient(#38d4ff 0 25%,#163a8a 0 50%) 0 0/calc(var(--t)*1.12) calc(var(--t)*1.12);--gl:rgba(56,212,255,.35)}.sf20,.sf20::before{border-radius:0}
+.sf21{--rb:linear-gradient(135deg,#b8ffe6,#3fdcb0,#b8ffe6);--gl:rgba(80,230,180,.45);--an2:sfpulse 3s ease-in-out infinite}
+.sf22{--rb:repeating-linear-gradient(45deg,#ffd000 0 6px,#14141a 6px 12px);--an:sfhaz .8s linear infinite;--gl:rgba(255,208,0,.35)}
+.sf23{--rb:linear-gradient(110deg,#c9a7ff,#ffd1f0 30%,#a98bff 55%,#f5d0ff 75%,#c9a7ff);--bs:200% 100%;--an:sfshine 3.5s linear infinite;--gl:rgba(200,150,255,.45)}
+.sf24{--rb:linear-gradient(90deg,#023e8a,#00b4d8,#90e0ef,#00b4d8,#023e8a);--bs:200% 100%;--an:sfshine 2.5s linear infinite;--gl:#00a8e8;--an2:sfpulse 2.6s ease-in-out infinite}
+.sf25{--rb:linear-gradient(135deg,#ff6ec7,#7dd3fc,#a7f3d0,#fde68a,#ff6ec7);--bs:300% 300%;--an:sfshine 2s linear infinite;--gl:rgba(180,220,255,.5)}.sf25::before{animation:sfshine 2s linear infinite,sfhue 4s linear infinite}
+.sf26{--rb:conic-gradient(from var(--fa),#39ff14 0 12%,#0b2a00 0 25%,#39ff14 0 37%,#0b2a00 0 50%,#39ff14 0 62%,#0b2a00 0 75%,#39ff14 0 87%,#0b2a00 0);--an:sfspin 2.4s linear infinite;--gl:#39ff14;--an2:sfpulse 1.2s ease-in-out infinite}
+.sf27{--rb:linear-gradient(135deg,#ff4d8d,#ff9ac1,#ff2e6e);--gl:#ff4d8d;--an2:sfpulse 1.4s ease-in-out infinite}
+.sf28{--rb:conic-gradient(from var(--fa),#1a1446,#ffd76a,#1a1446,#9ad0ff,#1a1446,#ffd76a,#1a1446);--an:sfspin 4s linear infinite;--gl:rgba(255,215,106,.55)}
+.sf29{--rb:conic-gradient(from var(--fa),#ffd23f,#7a1fd1,#ffd23f,#3b0a73,#ffd23f,#7a1fd1,#ffd23f);--an:sfspin 3.2s linear infinite;--gl:#b46bff}
+.sfc{position:absolute;inset:0;z-index:3;pointer-events:none}
+.sfc b{position:absolute;font-size:calc(var(--s)*.2);line-height:1;font-weight:400;animation:sftw 1.8s ease-in-out infinite}
+.sfc b:nth-child(1){left:-4%;top:-4%}.sfc b:nth-child(2){right:-4%;top:-4%;animation-delay:.45s}.sfc b:nth-child(3){left:-4%;bottom:-4%;animation-delay:.9s}.sfc b:nth-child(4){right:-4%;bottom:-4%;animation-delay:1.35s}
+.sf27 .sfc b{color:#ff4d8d;text-shadow:0 0 6px #ff4d8d}.sf28 .sfc b{color:#ffe9a8;text-shadow:0 0 8px #ffd76a}.sf29 .sfc b{color:#ffd23f;text-shadow:0 0 6px #b46bff;animation:sfpulse 2s ease-in-out infinite}
+@keyframes pbup{to{background-position:0 -300px,40px -260px}}
+@keyframes pbsnow{to{background-position:60px 300px,-40px 300px}}
+@keyframes pbspin{to{transform:rotate(360deg)}}
+.pb10::before{background:linear-gradient(90deg,rgba(30,12,0,.55),transparent 60%),radial-gradient(circle at 78% 35%,#fff4c2 0 7%,rgba(255,200,80,.6) 12%,transparent 30%),linear-gradient(180deg,#ffb347,#ff8c42 45%,#d9663b)}
+.pb10::after{top:45%;background:radial-gradient(ellipse 60% 40% at 30% 100%,#c2622d 98%,transparent),radial-gradient(ellipse 55% 45% at 80% 100%,#a84f22 98%,transparent),radial-gradient(ellipse 70% 30% at 55% 100%,#e08a3c 98%,transparent)}
+.pb11::before{background:linear-gradient(90deg,rgba(20,5,30,.55),transparent 60%),radial-gradient(ellipse at 70% 55%,#ffcf70 0 6%,#ff7b54 14%,transparent 30%),linear-gradient(180deg,#2b1055,#7d2a8c 35%,#ff6a5c 55%,#1b2a5a 56%,#0d1838)}
+.pb11::after{top:56%;background:repeating-linear-gradient(180deg,rgba(255,190,120,.35) 0 2px,transparent 2px 9px) 0 0/40% 100% no-repeat;left:50%;animation:pbtw 3s ease-in-out infinite}
+.pb12::before{background:linear-gradient(90deg,rgba(8,2,20,.6),transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(255,0,200,.45),transparent 50%),radial-gradient(ellipse at 40% 90%,rgba(0,240,255,.35),transparent 50%),linear-gradient(180deg,#0a0220,#1a0540)}
+.pb12::after{top:35%;background:radial-gradient(#00f0ff 1px,transparent 1.6px) 0 0/10px 13px,#0b0624;clip-path:polygon(0 100%,0 30%,8% 30%,8% 10%,14% 10%,14% 45%,22% 45%,22% 0,27% 0,27% 25%,35% 25%,35% 50%,42% 50%,42% 5%,49% 5%,49% 35%,58% 35%,58% 15%,64% 15%,64% 55%,72% 55%,72% 8%,79% 8%,79% 30%,88% 30%,88% 18%,94% 18%,94% 40%,100% 40%,100% 100%);filter:drop-shadow(0 -2px 6px #ff00c8)}
+.pb13::before{background:linear-gradient(90deg,rgba(10,20,40,.5),transparent 60%),linear-gradient(180deg,#1d2b4f,#3d5a80 60%,#e0ecff)}
+.pb13::after{top:35%;background:conic-gradient(from 160deg at 50% 0,transparent 0 20deg,#0f2a1c 20deg 40deg,transparent 40deg) 0 0/70px 100%;opacity:.95}
+.pb13 .pbx{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(2px 2px,#fff,transparent) 0 0/50px 60px,radial-gradient(1.5px 1.5px,#e6f0ff,transparent) 20px 30px/70px 80px;animation:pbsnow 8s linear infinite}
+.pb14::before{background:linear-gradient(90deg,rgba(0,15,30,.55),transparent 60%),radial-gradient(ellipse at 60% -10%,rgba(120,220,255,.45),transparent 55%),linear-gradient(180deg,#0077b6,#023e8a 55%,#03045e)}
+.pb14::after{background:repeating-linear-gradient(100deg,rgba(255,255,255,.06) 0 20px,transparent 20px 60px);animation:pbsway 8s ease-in-out infinite}
+.pb14 .pbx{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.0) 40%,rgba(200,240,255,.7) 45%,transparent 55%) 0 0/26px 26px,radial-gradient(circle,rgba(255,255,255,.0) 40%,rgba(200,240,255,.55) 45%,transparent 55%) 13px 40px/16px 16px;background-repeat:repeat;-webkit-mask:linear-gradient(90deg,transparent 30%,#000 70%);mask:linear-gradient(90deg,transparent 30%,#000 70%);opacity:.6;animation:pbup 9s linear infinite}
+.pb15::before{background:linear-gradient(90deg,rgba(15,0,0,.6),transparent 60%),radial-gradient(circle at 75% 40%,#ff5a3c 0 12%,#b3001b 16%,rgba(120,0,10,.5) 24%,transparent 40%),linear-gradient(180deg,#14020a,#2a0612 60%,#0a0105)}
+.pb15::after{background:radial-gradient(ellipse 30% 12% at 60% 50%,rgba(20,4,8,.85),transparent 70%) 0 40%/300px 120px repeat-x,radial-gradient(ellipse 25% 10% at 40% 50%,rgba(40,6,14,.8),transparent 70%) 100px 60%/260px 100px repeat-x;animation:pbslide 30s linear infinite}
+.pb16::before{background:linear-gradient(90deg,rgba(8,4,22,.5),transparent 60%),#0d0820}
+.pb16::after{inset:-60%;background:conic-gradient(#ff0055,#ff9900,#ffee00,#33ff66,#00ccff,#6633ff,#ff00cc,#ff0055);filter:blur(40px);opacity:.55;animation:pbspin 14s linear infinite}
+.pb17::before{background:linear-gradient(90deg,rgba(20,8,30,.5),transparent 60%),radial-gradient(ellipse at 75% 30%,rgba(255,215,100,.45),transparent 50%),linear-gradient(180deg,#2a0f45,#140726 70%,#0b0415)}
+.pb17::after{inset:-50%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,215,100,.14) 0 6deg,transparent 6deg 20deg);-webkit-mask:radial-gradient(closest-side,#000,transparent);mask:radial-gradient(closest-side,#000,transparent);animation:pbspin 40s linear infinite}
+.pb17 .pbx{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(1.6px 1.6px,#ffe08a,transparent) 0 0/34px 46px,radial-gradient(1.2px 1.2px,#fff2c2,transparent) 17px 20px/50px 60px;animation:pbup 7s linear infinite}
 </style>
 </head>
 <body>
@@ -412,6 +451,6 @@ tr.mine td{background:rgba(79,157,255,.1)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
