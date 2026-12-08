@@ -8,7 +8,8 @@ const XP_WIN=10,XP_LOSS=3,XP_LVL=20;
 // Рейтинг игроков и монеты: победа гильдии +2 балла и +10 монет каждому, поражение −1 балл (не ниже 0)
 const PTS_WIN=2,PTS_LOSS=1,COIN_WIN=10;
 const RAR=[{n:'Обычная',p:30,c:'#b8c0e0'},{n:'Редкая',p:70,c:'#4f9dff'},{n:'Эпическая',p:150,c:'#b26bff'},{n:'Легендарная',p:300,c:'#f5c542'}];
-const rarOf=t=>RAR[Math.min(3,Math.floor(t/5))];
+const FRR=[0,0,0,0,0,1,1,1,1,1,2,2,2,2,2,3,3,3,3,3,0,0,1,1,1,2,2,2,3,3];
+const rarOf=t=>RAR[FRR[t]??Math.min(3,Math.floor(t/5))];
 const FR_SRC='photo_2026-12-04_02-20-28.jpg'; // лист с 20 рамками (5 в ряд, 4 ряда)
 const FR_ROWS=[[32,272],[290,540],[567,820],[838,1106]],FR_COLS=[[9,248],[260,500],[513,746],[760,996],[1008,1246]];
 const FR_NAMES=['Багровая','Стальная','Рубиновая','Цепная','Алая корона','Аметист','Ледяная','Золотая корона','Змей','Демон','Золотые крылья','Красный дракон','Призрак','Серафим','Кровавая корона','Волк','Ледяной дракон','Император','Мистик','Феникс'];
@@ -68,24 +69,26 @@ function pStats(){if(PST)return PST;const m={},g=id=>m[id]||(m[id]={pts:0,w:0,l:
     for(const [c,arr] of [[w.a,w.ma],[w.b,w.mb]]){const win=w.winner===c;for(const id of side(c,arr)){const s=g(id);if(win){s.pts+=PTS_WIN;s.w++}else{s.pts=Math.max(0,s.pts-PTS_LOSS);s.l++}}}}
   return PST=m}
 const pst=id=>pStats()[id]||{pts:0,w:0,l:0};
-const myFrames=id=>{const f=S.players[id]?.frames;return Array.isArray(f)?f.filter(t=>Number.isInteger(t)&&t>=0&&t<20):[]};
+const myFrames=id=>{const f=S.players[id]?.frames;return Array.isArray(f)?f.filter(t=>Number.isInteger(t)&&t>=0&&t<SF_NAMES.length):[]};
 const spent=id=>myFrames(id).reduce((s,t)=>s+rarOf(t).p,0)+myBgs(id).reduce((s,t)=>s+bgRar(t).p,0);
 const coins=id=>Math.max(0,pst(id).w*COIN_WIN+(+S.players[id]?.bonus||0)-spent(id));
 const pFrame=id=>{const t=S.players[id]?.pframe;return Number.isInteger(t)&&myFrames(id).includes(t)?t:-1};
 const PFS={'':'md',sm:'xs',lg:'lg',xl:'xl',xxl:'xl'};
 // Рамки аватара в стиле Steam: тонкие, по размеру аватарки, с анимацией
-const SF_NAMES=['Сталь','Синий неон','Красный неон','Комикс','Радужные блоки','Бесконечность','Облако','Оранжевый портал','Листва','Электро','Огненная','Глитч','Кибер','Галактика','Кристалл','Золотая корона','Дракон','Феникс','Аура тьмы','Божественная'];
-const SFX={6:'<i class="sfx"></i>',8:'<i class="sfx"></i>',15:'<i class="sfx">♛</i>',19:'<i class="sfx"></i>'};
+const SF_NAMES=['Сталь','Синий неон','Красный неон','Комикс','Радужные блоки','Бесконечность','Облако','Оранжевый портал','Листва','Электро','Огненная','Глитч','Кибер','Галактика','Кристалл','Золотая корона','Дракон','Феникс','Аура тьмы','Божественная','Пиксель','Мята','Опасность','Лаванда','Океан','Голограмма','Ядерная','Сердца','Звёздная пыль','Император'];
+const SFC=g=>`<i class="sfx sfc"><b>${g}</b><b>${g}</b><b>${g}</b><b>${g}</b></i>`;
+const SFX={27:SFC('♥'),28:SFC('✦'),29:SFC('◆'),6:'<i class="sfx"></i>',8:'<i class="sfx"></i>',15:'<i class="sfx">♛</i>',19:'<i class="sfx"></i>'};
 const sfBox=(t,inner,cls='',title='')=>`<span class="sf sf${t} ${cls}"${title?` title="${esc(title)}"`:''}>${inner}${SFX[t]||''}</span>`;
 const pava=(id,cls='')=>{const p=S.players[id],ft=p?pFrame(id):-1;if(ft<0)return ava(p?.ava,p?.nick,cls);return sfBox(ft,ava(p.ava,p.nick,cls),cls,`Рамка «${SF_NAMES[ft]}» · ${rarOf(ft).n}`)};
 // Фоны профиля в стиле Steam
-const BG_NAMES=['Ночной город','Северное сияние','Синтвейв','Звёздное небо','Лавовый поток','Глубокий океан','Сакура','Матрица','Гроза','Туманность'];
-const BGR=[0,0,1,1,1,2,2,2,3,3],BGP=[50,100,180,350];
+const BG_NAMES=['Ночной город','Северное сияние','Синтвейв','Звёздное небо','Лавовый поток','Глубокий океан','Сакура','Матрица','Гроза','Туманность','Пустыня','Закат на море','Киберпанк','Зимний лес','Подводный мир','Кровавая луна','Радужный вихрь','Королевский'];
+const BGR=[0,0,1,1,1,2,2,2,3,3,0,0,1,1,1,2,2,3],BGP=[50,100,180,350];
 const bgRar=i=>({...RAR[BGR[i]],p:BGP[BGR[i]]});
 const myBgs=id=>{const f=S.players[id]?.pbgs;return Array.isArray(f)?f.filter(t=>Number.isInteger(t)&&t>=0&&t<BG_NAMES.length):[]};
 const pBg=id=>{const t=S.players[id]?.pbg;return Number.isInteger(t)&&myBgs(id).includes(t)?t:-1};
 const bgCls=id=>{const b=pBg(id);return b<0?'':` pbg pb${b}`};
-const bgX=id=>pBg(id)===8?'<i class="pbx"></i>':'';
+const BGX=new Set([8,13,14,17]);const bgXi=b=>BGX.has(b)?'<i class="pbx"></i>':'';
+const bgX=id=>bgXi(pBg(id));
 // Рамка гильдии: выбранная лидером (если открыта по уровню), иначе — самая новая открытая
 const frameTier=c=>{const k=S.clans[c],l=level(c);return Number.isInteger(k?.frame)&&k.frame>=0&&k.frame<=l.tier?k.frame:l.tier};
 const frameBox=(ft,inner,cls,t)=>FR[ft]?`<span class="lvf ${cls} t${ft}${ft>=15?' hi':''}" style="--g:${FR_GLOW[ft]};${frGeo(ft)}" title="${t}">${inner}<img class="fr" src="${FR[ft]}" alt=""><img class="fr shine" src="${FR[ft]}" alt="">${ft>=10?'<i class="spk"></i>':''}</span>`:`<span class="frame f1" title="${t}">${inner}</span>`;
@@ -405,12 +408,12 @@ function shopView(){const me_=S.players[uid],c=coins(uid),s=pst(uid),own=myFrame
   const item=t=>{const r=rarOf(t),has=own.includes(t),on=cur===t;
     return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="sprev">${sfBox(t,my,'lg',SF_NAMES[t])}</div><b class="sname">${esc(SF_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${st(on,has)}${btn(on,has,r.p-c,r.p,'f',t)}</div></div>`};
   const bitem=t=>{const r=bgRar(t),has=ob.includes(t),on=cb===t;
-    return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="bgprev pbg pb${t}">${t===8?'<i class="pbx"></i>':''}${pava(uid,'sm')}<b class="bgnick">${esc(me_.nick)}</b></div><b class="sname">${esc(BG_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${on?'<span class="sok">✓ Установлен</span>':st(on,has)}${btn(on,has,r.p-c,r.p,'b',t)}</div></div>`};
+    return`<div class="sitem${on?' on':''}${has?' own':''}" style="--rc:${r.c}"><div class="bgprev pbg pb${t}">${bgXi(t)}${pava(uid,'sm')}<b class="bgnick">${esc(me_.nick)}</b></div><b class="sname">${esc(BG_NAMES[t])}</b><span class="srar">${r.n}</span><div class="sbtn">${on?'<span class="sok">✓ Установлен</span>':st(on,has)}${btn(on,has,r.p-c,r.p,'b',t)}</div></div>`};
   return`<div class="card shophead"><div class="who2">${pava(uid,'xl')}<div><h2 style="margin:0">Магазин</h2><p class="mut" style="margin:4px 0 0">Рамки для аватарки и фоны профиля — как в Steam. Их видят все: в чатах, составе, рейтинге и в вашем профиле.</p></div></div>
     <div class="stats"><div><b>🪙 ${c}</b>монет</div><div><b>⭐ ${s.pts}</b>рейтинг</div><div><b>${s.w}</b>победы</div><div><b>${s.l}</b>поражения</div></div>
     <p class="mut" style="margin:8px 0 0">За каждую подтверждённую победу вашей гильдии: <b>+${COIN_WIN} монет</b> и <b>+${PTS_WIN}</b> к рейтингу. За поражение: <b>−${PTS_LOSS}</b> к рейтингу (если рейтинг 0 — ничего не меняется).</p></div>
-    <div class="card"><h2>Рамки аватара</h2>${RAR.map((r,i)=>`<h3 style="color:${r.c}">${r.n} <span class="mut" style="font-size:14px">· 🪙 ${r.p}</span></h3><div class="sgrid">${[0,1,2,3,4].map(k=>item(i*5+k)).join('')}</div>`).join('')}</div>
-    <div class="card"><h2>Фоны профиля</h2><p class="mut">Фон показывается в вашем профиле и в окне, которое видят другие игроки, когда нажимают на ваш ник.</p><div class="sgrid">${BG_NAMES.map((_,t)=>bitem(t)).join('')}</div></div>`}
+    <div class="card"><h2>Рамки аватара</h2>${RAR.map((r,i)=>`<h3 style="color:${r.c}">${r.n} <span class="mut" style="font-size:14px">· 🪙 ${r.p}</span></h3><div class="sgrid">${SF_NAMES.map((_,t)=>t).filter(t=>FRR[t]===i).map(item).join('')}</div>`).join('')}</div>
+    <div class="card"><h2>Фоны профиля</h2><p class="mut">Фон показывается в вашем профиле и в окне, которое видят другие игроки, когда нажимают на ваш ник.</p><div class="sgrid">${BG_NAMES.map((_,t)=>t).sort((x,y)=>BGR[x]-BGR[y]||x-y).map(bitem).join('')}</div></div>`}
 function playersTop(){const rows=Object.keys(S.players).map(id=>({id,...pst(id)})).filter(r=>r.w+r.l>0).sort((a,b)=>b.pts-a.pts||b.w-a.w||a.l-b.l).slice(0,50);
   return`<div class="card"><h2>Рейтинг игроков</h2><p class="mut">Победа гильдии: +${PTS_WIN} каждому участнику, поражение: −${PTS_LOSS} (не ниже 0).</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Игрок</th><th>Гильдия</th><th class="r">Рейтинг</th><th class="r">П</th><th class="r">Пр</th></tr></thead><tbody>${rows.map((r,i)=>{const p=S.players[r.id],cl=clanOf(r.id);
