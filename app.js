@@ -39,6 +39,7 @@ const ST={pending:'Ждёт ответа',accepted:'Принят',declined:'От
 const RN={leader:'Лидер',vice:'Вице-лидер',officer:'Офицер',player:'Игрок'},RK={leader:4,vice:3,officer:2,player:1};
 // Коды стран СНГ: [код, страна, цифр после кода]
 const CC=[['7','Россия',10],['7','Казахстан',10],['996','Кыргызстан',9],['998','Узбекистан',9],['992','Таджикистан',9],['993','Туркменистан',8],['375','Беларусь',9],['374','Армения',8],['994','Азербайджан',9],['995','Грузия',9],['373','Молдова',8],['380','Украина',9]];
+let rq=0,seenT=0;
 let uid=null,owner=false,tab='me',S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{},sup:{},supm:[]},loaded=new Set(),unsubs=[];
 let contactsMode='',contactsUnsub=null,chatClan='',chatUnsub=null,dmPair='',dmUnsub=null,supSub='',supUnsub=null,dmWith='',findG='',findP='',viewP='',aEdit='',zoom=null,fTab='chats',fq='';
 
@@ -55,7 +56,13 @@ const members=c=>Object.entries(S.players).filter(([id])=>clanOf(id)===c).sort((
 const clanName=c=>S.clans[c]?S.clans[c].name:'Удалённая гильдия';
 const gidOf=c=>S.clans[c]?.gid||c;
 const len=s=>[...String(s||'')].length; // длина с учётом любых символов (эмодзи, спецшрифты)
-const ava=(src,name,cls='')=>src?`<img class="ava ${cls}" src="${esc(src)}" alt="">`:`<span class="ava ${cls}" aria-hidden="true">${esc(([...String(name||'?').trim()][0]||'?').toUpperCase())}</span>`;
+// Быстродействие: картинки из базы (data:URL) превращаем в короткие blob-ссылки один раз — страница перерисовывается намного легче
+const BU=new Map(),BR=new Map();
+function burl(src){if(!src||typeof src!=='string'||!src.startsWith('data:'))return src;let u=BU.get(src);if(u)return u;
+  try{const i=src.indexOf(','),mime=src.slice(5,src.indexOf(';'))||'image/jpeg',bin=atob(src.slice(i+1)),arr=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);u=URL.createObjectURL(new Blob([arr],{type:mime}))}catch(e){u=src}
+  BU.set(src,u);BR.set(u,src);return u}
+const realSrc=u=>BR.get(u)||u;
+const ava=(src,name,cls='')=>src?`<img class="ava ${cls}" src="${esc(burl(src))}" alt="" decoding="async">`:`<span class="ava ${cls}" aria-hidden="true">${esc(([...String(name||'?').trim()][0]||'?').toUpperCase())}</span>`;
 const pByFf=f=>Object.entries(S.players).find(([,p])=>p.ffId===f);
 function record(c){let w=0,l=0;for(const x of Object.values(S.wars)){if(x.status!=='done'||(x.a!==c&&x.b!==c))continue;x.winner===c?w++:l++}return{w,l}}
 function level(c){const r=record(c),xp=r.w*XP_WIN+r.l*XP_LOSS,ov=+S.clans[c]?.lvl||0,n=ov?Math.max(1,Math.min(100,ov)):Math.min(100,1+Math.floor(xp/XP_LVL)),tier=Math.floor((n-1)/5);
@@ -167,19 +174,21 @@ function loginView(){return`<div class="card login"><h2>Вход</h2><p class="m
 
 // ===== Значок в шапке: рамка по уровню гильдии =====
 function renderCrest(){if(!crestEl)return;const c=uid&&S.players[uid]?myClan():'';
-  if(!c){crestEl.innerHTML='<span class="frame f0"><span class="ava xl">FG</span></span>';crestEl.title='';return}
-  const l=level(c);crestEl.innerHTML=framed(c,'xl')+`<span class="lvl">LV ${l.n}</span>`;crestEl.title=`Уровень ${l.n} · ${l.name}`}
+  if(!c){setHTML(crestEl,'<span class="frame f0"><span class="ava xl">FG</span></span>');crestEl.title='';return}
+  const l=level(c);setHTML(crestEl,framed(c,'xl')+`<span class="lvl">LV ${l.n}</span>`);crestEl.title=`Уровень ${l.n} · ${l.name}`}
 
 function friendState(id){const f=S.friends[pairId(uid,id)];if(!f)return'';if(f.status==='accepted')return'friend';return f.from===uid?'out':'in'}
 const seenKey=()=>'chatSeen_'+uid+'_'+chatClan;
 const mentionsMe=t=>{const p=me();return p&&String(t).includes('@'+p.nick)};
-function render(){PST=null;DST=null;
-  if(!uid){meEl.innerHTML='';renderCrest();app.innerHTML=loginView();return}
-  if(!['players','clans'].every(k=>loaded.has(k))){app.innerHTML='<div class="empty">Загружаем данные…</div>';return}
+// Перерисовываем только то, что реально изменилось (без мигания картинок и перезапуска анимаций)
+const LH=new WeakMap();function setHTML(el,h){if(LH.get(el)===h)return false;el.innerHTML=h;LH.set(el,h);return true}
+function render(){PST=null;DST=null;if(rq){cancelAnimationFrame(rq);rq=0}
+  if(!uid){setHTML(meEl,'');renderCrest();setHTML(app,loginView());return}
+  if(!['players','clans'].every(k=>loaded.has(k))){setHTML(app,'<div class="empty">Загружаем данные…</div>');return}
   syncSubs();renderCrest();
   const p=me();
-  meEl.innerHTML=`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`<div class="mecard">${pava(uid,'sm')}<div class="mecol"><span class="merole">${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button><button class="mebal" data-tab="shop" title="Баланс — открыть магазин рамок">🪙 ${coins(uid)}<i>⭐ ${pst(uid).pts}</i></button></div></div>`:'')+(p?bellBtn():'')+'<button class="out" data-a="logout">Выйти</button>';
-  if(!p){app.innerHTML=regView();return}
+  setHTML(meEl,`<span class="onl" title="Игроков на сайте сейчас"><i class="dot"></i>${onlineCount()} онлайн</span>`+(p?`<div class="mecard">${pava(uid,'sm')}<div class="mecol"><span class="merole">${esc(RN[roleOf(uid)]||'Без гильдии')}</span><button class="lnk nk me-nk" data-a="viewp" data-id="${esc(uid)}">${esc(p.nick)}</button><button class="mebal" data-tab="shop" title="Баланс — открыть магазин рамок">🪙 ${coins(uid)}<i>⭐ ${pst(uid).pts}</i></button></div></div>`:'')+(p?bellBtn():'')+'<button class="out" data-a="logout">Выйти</button>');
+  if(!p){setHTML(app,regView());return}
   const c=myClan(),req=c&&myRank()>=2?Object.values(S.requests).filter(r=>r.clan===c).length:0;
   const inc=c&&canWar()?Object.values(S.wars).filter(w=>w.b===c&&w.status==='pending'||((w.a===c||w.b===c)&&w.status==='reported'&&w.by!==c)).length:0;
   const fr=Object.values(S.friends).filter(f=>f.status==='pending'&&f.from!==uid).length;
@@ -190,7 +199,7 @@ function render(){PST=null;DST=null;
   T.push(['wars','Войны',inc],['duels','Дуэли 1×1',duelTodo()],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['support',owner?'Поддержка':'🛠 Поддержка',unreadSup()]);if(owner)T.push(['admin','Админ',0]);
   if(!T.some(t=>t[0]===tab))tab='me';
   const V={clan:()=>clanView(c)+(c?rulesBlock(c,true):''),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,duels:duelsView,support:supportView,admin:adminView};
-  app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+notifBar()+V[tab]();
+  setHTML(app,`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+notifBar()+V[tab]());
   if(tab==='chat')scrollBox('msgs');if(tab==='friends'&&dmWith)scrollBox('dmmsgs');if(tab==='support')scrollBox('supmsgs');
   renderOvl();
 }
@@ -271,7 +280,7 @@ function chatView(c){return`<div class="card chat"><h2>Чат гильдии <sp
   <div class="sugg" id="sugg"></div>
   ${emoPanel('chat')}<form data-f="chat" class="row"><input name="text" maxlength="300" required autocomplete="off" placeholder="Сообщение… (@ — упомянуть)" class="grow" aria-label="Сообщение">${emoBtn('chat')}<button class="btn">Отправить</button></form></div>`}
 function scrollBox(id){const m=document.getElementById(id);if(m)m.scrollTop=m.scrollHeight}
-function refreshBox(id,html){const m=document.getElementById(id);if(!m)return;const atEnd=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=html;if(atEnd)scrollBox(id)}
+function refreshBox(id,html){const m=document.getElementById(id);if(!m)return;LH.delete(app);const atEnd=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=html;if(atEnd)scrollBox(id)}
 function onChat(){checkNotif();if(tab==='chat'&&document.getElementById('msgs')){refreshBox('msgs',msgList(S.chat,chatPool(),'Сообщений пока нет. Напиши первым!','chat'));try{localStorage.setItem(seenKey(),Date.now())}catch(e){}}
   else if(tab!=='manage'){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('form')))render()}}
 function onDm(){if(dmPair)try{localStorage.setItem('dmSeen_'+uid+'_'+dmPair,Date.now())}catch(e){}refreshBox('dmmsgs',tgMsgs())}
@@ -396,9 +405,9 @@ function friendsView(){const all=tgFriends(),req=all.filter(x=>x.f.status==='pen
 // ===== Окно профиля и увеличенная аватарка =====
 let ovl=null;
 function renderOvl(){if(!ovl){ovl=document.createElement('div');ovl.id='ovl';document.body.appendChild(ovl)}let h='';
-  if(zoom)h=`<div class="ovbg"><div class="zoombox${zoom.doc?' zdoc':''}">${zoom.dl?`<a class="btn zdl" href="${esc(zoom.src)}" download="${esc(zoom.dl)}">⬇ Скачать</a>`:''}${zoom.src?`<img src="${esc(zoom.full||zoom.src)}" alt="Аватар"${!zoom.full&&!zoom.done&&!(akey(zoom.src) in AF)?' class="zload"':''}>`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
+  if(zoom)h=`<div class="ovbg"><div class="zoombox${zoom.doc?' zdoc':''}">${zoom.dl?`<a class="btn zdl" href="${esc(burl(zoom.src))}" download="${esc(zoom.dl)}">⬇ Скачать</a>`:''}${zoom.src?`<img src="${esc(burl(zoom.full||zoom.src))}" alt="Аватар"${!zoom.full&&!zoom.done&&!(akey(zoom.src) in AF)?' class="zload"':''}>`:`<span class="zbig">${esc(zoom.txt)}</span>`}<button class="mx" data-a="closez" aria-label="Закрыть">✕</button></div></div>`;
   else if(viewP&&S.players[viewP]){const p=S.players[viewP];h=`<div class="ovbg"><div class="modal${bgCls(viewP)}" role="dialog" aria-label="Профиль игрока">${bgX(viewP)}<button class="mx" data-a="closep" aria-label="Закрыть">✕</button><div class="mtitle">Профиль игрока ${viewP===uid?'<span class="mut">· это вы</span>':''}</div>${profileCard(viewP)}<div class="mfoot">${tgSeen(viewP)}</div></div></div>`}
-  ovl.innerHTML=h;document.body.classList.toggle('noscroll',!!h)}
+  setHTML(ovl,h);document.body.classList.toggle('noscroll',!!h)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(zoom||viewP)){if(zoom)zoom=null;else viewP='';renderOvl()}});
 
 // ===== Магазин рамок =====
@@ -466,7 +475,7 @@ function getRules(cl){if(RUL[cl]!==undefined)return RUL[cl];RUL[cl]=null;
 const canRules=cl=>owner||(myClan()===cl&&['leader','vice'].includes(roleOf(uid)));
 function rulesBlock(cl,big){const r=getRules(cl),ed=canRules(cl),nm=clanName(cl);
   const list=r===null?'<div class="mut">Загружаем правила…</div>':!r.length?`<div class="mut">${ed?'Правила ещё не загружены. Загрузите фото правил — их увидят все, кто смотрит гильдию.':'Гильдия ещё не загрузила правила КВ.'}</div>`:
-    `<div class="rgrid">${r.map(x=>`<figure class="rpage"><img src="${esc(x.src)}" alt="Правила КВ, страница ${x.n+1}" data-a="zrule" data-id="${esc(x.id)}" title="Открыть крупно"><figcaption><span>Стр. ${x.n+1}</span><a class="btn ghost mini" href="${esc(x.src)}" download="Правила КВ ${esc(nm)} ${x.n+1}.jpg">⬇ Скачать</a>${ed?`<button class="btn ghost mini" data-a="rdel" data-id="${esc(x.id)}" title="Удалить страницу" aria-label="Удалить страницу">✕</button>`:''}</figcaption></figure>`).join('')}</div>`;
+    `<div class="rgrid">${r.map(x=>`<figure class="rpage"><img src="${esc(burl(x.src))}" alt="Правила КВ, страница ${x.n+1}" data-a="zrule" data-id="${esc(x.id)}" title="Открыть крупно"><figcaption><span>Стр. ${x.n+1}</span><a class="btn ghost mini" href="${esc(burl(x.src))}" download="Правила КВ ${esc(nm)} ${x.n+1}.jpg">⬇ Скачать</a>${ed?`<button class="btn ghost mini" data-a="rdel" data-id="${esc(x.id)}" title="Удалить страницу" aria-label="Удалить страницу">✕</button>`:''}</figcaption></figure>`).join('')}</div>`;
   const up=ed&&r&&r.length<RMAX?`<label class="btn ${r.length?'ghost':''} file">📷 Загрузить фото правил<input type="file" accept="image/*" data-up="rules" data-id="${esc(cl)}" multiple hidden></label><span class="mut"> до ${RMAX} фото · видят все, загружают только лидер и вице-лидер</span>`:'';
   return big?`<div class="card"><h2>Правила КВ</h2>${list}${up?`<div class="row" style="margin-top:12px">${up}</div>`:''}</div>`:`<div class="rbox"><h4>Правила КВ</h4>${list}${up?`<div class="row" style="margin-top:8px">${up}</div>`:''}</div>`}
 async function pickDoc(file){if(!file||!/^image\//.test(file.type))throw'Нужна картинка (jpg, png)';const img=await createImageBitmap(file);
@@ -577,7 +586,7 @@ app.addEventListener('change',async e=>{const t=e.target;
 document.addEventListener('click',async e=>{
   if(e.target.classList&&e.target.classList.contains('ovbg')){if(zoom)zoom=null;else viewP='';return renderOvl()}
   const av=e.target.closest&&e.target.closest('.ava');
-  if(av&&!av.closest('button,a,label,.frpick,[data-a],.zoombox')){const src=av.tagName==='IMG'?av.getAttribute('src'):'';zoom={src,txt:av.textContent||'?',full:src?AF[akey(src)]:''};renderOvl();
+  if(av&&!av.closest('button,a,label,.frpick,[data-a],.zoombox')){const src=av.tagName==='IMG'?realSrc(av.getAttribute('src')):'';zoom={src,txt:av.textContent||'?',full:src?AF[akey(src)]:''};renderOvl();
     if(src&&!(akey(src) in AF)){const z=zoom;loadFull(src).then(f=>{if(zoom===z&&f){z.full=f;renderOvl()}else if(zoom===z){z.done=1;renderOvl()}})}return}
   const t=e.target.closest('[data-tab],[data-a]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;return render()}
@@ -713,17 +722,23 @@ function syncSubs(){
     if(st)supUnsub=db.collection('support/'+st+'/msgs').orderBy('ts').limitToLast(150).onSnapshot(s=>{S.supm=s.docs.map(d=>({...d.data(),id:d.id}));onSup()},()=>{})}
 }
 function stopSubs(){unsubs.forEach(f=>f());unsubs=[];[contactsUnsub,chatUnsub,dmUnsub,supUnsub].forEach(f=>f&&f());contactsUnsub=chatUnsub=dmUnsub=supUnsub=null;contactsMode=chatClan=dmPair=supSub=''}
-function onData(k,o){S[k]=o;loaded.add(k);checkNotif();const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()}
+function softRender(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('form'))return;render()})}
+// Изменилось только время «был в сети»? Тогда не перерисовываем всё, а обновляем счётчик онлайна (и раз в 30 сек — точки «в сети»)
+function onlySeen(a,b){if(!a||!b)return false;for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(k==='seen')continue;const x=a[k],y=b[k];if(x===y)continue;if(x&&y&&typeof x==='object'&&JSON.stringify(x)===JSON.stringify(y))continue;return false}return true}
+function onData(k,o,ch){const prev=S[k];S[k]=o;
+  if(k==='players'&&loaded.has('players')&&ch&&ch.length&&ch.every(c=>c.type==='modified'&&onlySeen(prev[c.doc.id],o[c.doc.id]))){
+    const on=meEl.querySelector('.onl');if(on)on.lastChild.textContent=` ${onlineCount()} онлайн`;if(!seenT)seenT=setTimeout(()=>{seenT=0;softRender()},30000);return}
+  loaded.add(k);checkNotif();softRender()}
 auth.onAuthStateChanged(u=>{
   stopSubs();loaded=new Set();S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{},sup:{},supm:[]};findG=findP=viewP=dmWith='';
   NREADY=false;NSEEN.clear();if(u)setTimeout(()=>{checkNotif();NREADY=true;askNotif()},5000);
   clearInterval(hb);hb=u?setInterval(beat,60000):null;if(u)setTimeout(beat,4000);
   uid=u?u.uid:null;owner=!!(u&&u.email&&ADMIN_EMAILS.includes(u.email.toLowerCase()));
   if(!u){tab='me';render();return}
-  app.innerHTML='<div class="empty">Загружаем данные…</div>';
+  setHTML(app,'<div class="empty">Загружаем данные…</div>');
   const keep={clans:x=>x.name&&x.gid,players:x=>x.nick&&x.ffId};
-  for(const k of ['players','clans','requests','wars'])unsubs.push(db.collection(k).onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(!keep[k]||keep[k](x))o[d.id]=x}onData(k,o)},
-    err=>{app.innerHTML='<div class="empty">Не удалось загрузить данные. Обнови страницу.</div>'}));
+  for(const k of ['players','clans','requests','wars'])unsubs.push(db.collection(k).onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(!keep[k]||keep[k](x))o[d.id]=x}onData(k,o,s.docChanges?s.docChanges():null)},
+    err=>{setHTML(app,'<div class="empty">Не удалось загрузить данные. Обнови страницу.</div>')}));
   unsubs.push((owner?db.collection('support').onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('sup',o)},()=>{}):db.doc('support/'+uid).onSnapshot(s=>onData('sup',s.exists?{[uid]:s.data()}:{}),()=>{})));
   unsubs.push(db.collection('duels').onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('duels',o)},()=>{}));
   unsubs.push(db.collection('friends').where('users','array-contains',uid).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();onData('friends',o)},()=>{}));
