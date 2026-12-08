@@ -38,7 +38,7 @@ const ST={pending:'Ждёт ответа',accepted:'Принят',declined:'От
 const RN={leader:'Лидер',vice:'Вице-лидер',officer:'Офицер',player:'Игрок'},RK={leader:4,vice:3,officer:2,player:1};
 // Коды стран СНГ: [код, страна, цифр после кода]
 const CC=[['7','Россия',10],['7','Казахстан',10],['996','Кыргызстан',9],['998','Узбекистан',9],['992','Таджикистан',9],['993','Туркменистан',8],['375','Беларусь',9],['374','Армения',8],['994','Азербайджан',9],['995','Грузия',9],['373','Молдова',8],['380','Украина',9]];
-let uid=null,owner=false,tab='clan',S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{},sup:{},supm:[]},loaded=new Set(),unsubs=[];
+let uid=null,owner=false,tab='me',S={players:{},clans:{},requests:{},wars:{},duels:{},contacts:{},friends:{},chat:[],dm:[],convs:{},sup:{},supm:[]},loaded=new Set(),unsubs=[];
 let contactsMode='',contactsUnsub=null,chatClan='',chatUnsub=null,dmPair='',dmUnsub=null,supSub='',supUnsub=null,dmWith='',findG='',findP='',viewP='',aEdit='',zoom=null,fTab='chats',fq='';
 
 function toast(t){noteEl.textContent=t;noteEl.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>noteEl.style.display='none',3600)}
@@ -183,9 +183,9 @@ function render(){PST=null;DST=null;
   let seen=0;try{seen=+localStorage.getItem(seenKey())||0}catch(e){}
   if(tab==='chat'){seen=Date.now();try{localStorage.setItem(seenKey(),seen)}catch(e){}}
   const ment=S.chat.filter(m=>m.ts>seen&&m.uid!==uid&&mentionsMe(m.text)).length;
-  const T=[['clan','Моя гильдия',req]];if(c)T.push(['chat','Чат гильдии',ment]);if(roleOf(uid)==='leader')T.push(['manage','Управление',0]);
-  T.push(['wars','Войны',inc],['duels','Дуэли 1×1',duelTodo()],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['me','Профиль',0],['support',owner?'Поддержка':'🛠 Поддержка',unreadSup()]);if(owner)T.push(['admin','Админ',0]);
-  if(!T.some(t=>t[0]===tab))tab='clan';
+  const T=[['me','Профиль',0],['clan','Моя гильдия',req]];if(c)T.push(['chat','Чат гильдии',ment]);if(roleOf(uid)==='leader')T.push(['manage','Управление',0]);
+  T.push(['wars','Войны',inc],['duels','Дуэли 1×1',duelTodo()],['top','Рейтинг',0],['find','Поиск',0],['friends','Друзья',fr+unreadDm()],['shop','Магазин',0],['support',owner?'Поддержка':'🛠 Поддержка',unreadSup()]);if(owner)T.push(['admin','Админ',0]);
+  if(!T.some(t=>t[0]===tab))tab='me';
   const V={clan:()=>clanView(c)+(c?rulesBlock(c,true):''),chat:()=>chatView(c),manage:()=>manageView(c),wars:()=>warsView(c),top:()=>topView(c),find:()=>findView(c),friends:friendsView,me:()=>profileView(p),shop:shopView,duels:duelsView,support:supportView,admin:adminView};
   app.innerHTML=`<nav class="tabs" role="tablist">${T.map(([k,n,b])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</nav>`+notifBar()+V[tab]();
   if(tab==='chat')scrollBox('msgs');if(tab==='friends'&&dmWith)scrollBox('dmmsgs');if(tab==='support')scrollBox('supmsgs');
@@ -716,7 +716,7 @@ auth.onAuthStateChanged(u=>{
   NREADY=false;NSEEN.clear();if(u)setTimeout(()=>{checkNotif();NREADY=true;askNotif()},5000);
   clearInterval(hb);hb=u?setInterval(beat,60000):null;if(u)setTimeout(beat,4000);
   uid=u?u.uid:null;owner=!!(u&&u.email&&ADMIN_EMAILS.includes(u.email.toLowerCase()));
-  if(!u){tab='clan';render();return}
+  if(!u){tab='me';render();return}
   app.innerHTML='<div class="empty">Загружаем данные…</div>';
   const keep={clans:x=>x.name&&x.gid,players:x=>x.nick&&x.ffId};
   for(const k of ['players','clans','requests','wars'])unsubs.push(db.collection(k).onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(!keep[k]||keep[k](x))o[d.id]=x}onData(k,o)},
