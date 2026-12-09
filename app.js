@@ -259,7 +259,7 @@ function clanView(c){
     ${canKick?`<button class="btn ghost" data-a="kick" data-id="${esc(id)}">Удалить</button>`:''}</li>`}).join('')}</ul>
   ${mr!=='leader'?'<div class="row end"><button class="btn ghost" data-a="leave">Выйти из гильдии</button></div>':''}</div>
   <div class="card"><h2>Добавить в состав</h2>${rk>=2?(ms.length>=MAX?`<div class="empty">Гильдия заполнена: ${MAX}/${MAX}.</div>`:`<p class="mut">Игрок должен быть зарегистрирован на сайте и не состоять в другой гильдии. Мест: ${MAX-ms.length}.</p>
-  <form data-f="add"><label for="af">ID игрока в Free Fire</label><input id="af" name="ffid" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Ровно 10 цифр" required>
+  <form data-f="add"><label for="af">ID игрока в Free Fire</label><input id="af" name="ffid" data-pick="p" maxlength="50" required placeholder="Начните вводить ник или ID" autocomplete="off">
   <label for="ar">Роль</label><select id="ar" name="role">${below(mr).map(k=>`<option value="${k}" ${k==='player'?'selected':''}>${RN[k]}</option>`).join('')}</select>
   <div class="err" data-err></div><div class="row end"><button class="btn cy">Добавить</button></div></form>`)+`
   <h3>Заявки на вступление</h3>${reqs.length?`<ul class="list">${reqs.map(([id,q])=>{const p=S.players[id],opts=below(mr),def=opts.includes(q.role)?q.role:'player';
@@ -362,7 +362,7 @@ function guildResults(c){if(!findG.trim())return'';const q=findG.trim().toLowerC
   if(!hits.length)return'<div class="empty">Гильдий не нашли.</div>';if(hits.length===1)return guildCard(hits[0],c);
   return`<ul class="list">${hits.map(id=>{const k=S.clans[id];return`<li>${framed(id)}<span class="grow"><b class="name">${esc(k.name)}</b><br><span class="mut">ID ${num?`<mark>${esc(k.gid.slice(0,d.length))}</mark>${esc(k.gid.slice(d.length))}`:esc(k.gid)} · ${members(id).length}/${MAX}</span></span><button class="btn ghost" data-a="openg" data-id="${esc(k.gid)}">Открыть</button></li>`}).join('')}</ul>`}
 function playerResults(){if(!findP.trim())return'';const q=findP.trim().toLowerCase(),d=digits(q),num=d&&d===q;
-  const hits=Object.keys(S.players).filter(id=>{const p=S.players[id];return num?p.ffId.startsWith(d):String(p.nick).toLowerCase().includes(q)}).slice(0,30);
+  const hits=pMatch(findP,30).map(x=>x.id);
   return hits.length?`<ul class="list">${hits.map(playerCard).join('')}</ul>`:'<div class="empty">Никого не нашли.</div>'}
 function findView(c){
   return`<div class="grid two"><div class="card"><h2>Поиск гильдии</h2><p class="mut">Начни вводить ID — подберём гильдии по первым цифрам. Или введи часть названия.</p><form data-f="findg" class="row"><input name="q" maxlength="60" placeholder="ID или название" class="grow" value="${esc(findG)}" aria-label="ID или название гильдии" autocomplete="off"></form><div id="gres">${guildResults(c)}</div></div>
@@ -456,7 +456,7 @@ function duelTop(){const rows=Object.keys(S.players).map(id=>({id,...dst(id)})).
 function duelsView(){const all=myDuels(),fin=['done','declined','cancelled'],act=all.filter(([,d])=>!fin.includes(d.status)),hist=all.filter(([,d])=>d.status==='done').slice(0,20),s=dst(uid);
   return`<div class="grid two"><div class="card"><h2>Вызвать на 1×1</h2>
   <div class="stats" style="margin-bottom:12px"><div><b>⭐ ${s.pts}</b>рейтинг 1×1</div><div><b>${s.w}</b>победы</div><div><b>${s.l}</b>поражения</div></div>
-  <form data-f="duel"><label for="dff">ID соперника</label><input id="dff" name="ff" inputmode="numeric" maxlength="10" required placeholder="10 цифр — ID игрока в Free Fire" autocomplete="off">
+  <form data-f="duel"><label for="dff">ID соперника</label><input id="dff" name="ff" data-pick="p" maxlength="50" required placeholder="Начните вводить ник или ID соперника" autocomplete="off">
   <label for="dsx">Состав</label><div class="seg" id="dsx"><label><input type="radio" name="sex" value="m" checked><span>♂ Мужской</span></label><label><input type="radio" name="sex" value="f"><span>♀ Женский</span></label></div>
   <label for="dmo">Режим</label><select id="dmo" name="mode">${DMODES.map(m=>`<option>${m}</option>`).join('')}</select>
   <div class="row"><div class="grow"><label for="dbo">Играем до</label><select id="dbo" name="bo"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></div>
@@ -544,8 +544,30 @@ function askNotif(){if(nPerm()!=='default')return;const h=()=>{document.removeEv
 const notifBar=()=>nPerm()==='default'&&!nLater()?`<div class="nbar" role="status"><span class="nbi">🔔</span><div class="grow"><b>Включите уведомления</b><br><span class="mut">Узнавайте сразу о сообщениях, вызовах на войну и 1×1, заявках и ответах поддержки.</span></div><button class="btn" data-a="bell">Разрешить</button><button class="btn ghost" data-a="nlater">Не сейчас</button></div>`:'';
 const bellBtn=()=>{const on=nOn()&&nPerm()!=='denied',ask=nPerm()==='default';return`<button class="bell${on?'':' off'}${ask?' ask':''}" data-a="bell" title="${ask?'Включить уведомления':on?'Уведомления включены — нажмите, чтобы выключить':'Уведомления выключены'}" aria-label="Уведомления">${on?'🔔':'🔕'}</button>`};
 
+// ===== Подсказки игроков: в любом поле «ID игрока» с первой буквы или цифры показываем похожих =====
+function pFind(v){v=String(v||'').trim();const d=digits(v);if(d.length===10&&pByFf(d))return pByFf(d);const l=v.toLowerCase();return Object.entries(S.players).find(([,p])=>String(p.nick).toLowerCase()===l)||null}
+function pMatch(q,lim=8){q=String(q||'').trim().toLowerCase();if(!q)return[];const d=digits(q),num=!!d&&d===q;
+  return Object.entries(S.players).map(([id,p])=>{const n=String(p.nick).toLowerCase(),f=String(p.ffId);let s=-1;
+    if(num&&f.startsWith(q))s=3;else if(num&&f.includes(q))s=0;if(n.startsWith(q))s=Math.max(s,num?1:3);else if(n.includes(q))s=Math.max(s,2);
+    return{id,p,s}}).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s||(isOn(b.id)-isOn(a.id))||String(a.p.nick).localeCompare(String(b.p.nick))).slice(0,lim)}
+let pickEl=null,pickIn=null,pickI=0,pickL=[];
+function pickHide(){if(pickEl)pickEl.hidden=true;pickIn=null}
+function pickShow(inp){pickIn=inp;pickL=pMatch(inp.value);pickI=0;if(!pickEl){pickEl=document.createElement('div');pickEl.className='pick';pickEl.setAttribute('role','listbox');document.body.appendChild(pickEl);
+    pickEl.addEventListener('mousedown',e=>{const it=e.target.closest('[data-pi]');if(!it)return;e.preventDefault();pickPut(+it.dataset.pi)})}
+  if(!inp.value.trim()){pickHide();return}
+  pickEl.innerHTML=pickL.length?pickL.map((x,i)=>{const cl=clanOf(x.id);return`<div class="pi${i===pickI?' on':''}" data-pi="${i}" role="option">${ava(x.p.ava,x.p.nick,'sm')}<span class="grow"><b>${esc(x.p.nick)}</b>${isOn(x.id)?' <i class="dot"></i>':''}<br><span class="mut">ID ${esc(x.p.ffId)} · ${cl?esc(clanName(cl)):'без гильдии'}</span></span></div>`}).join(''):'<div class="pnone">Никого не нашли</div>';
+  const r=inp.getBoundingClientRect();Object.assign(pickEl.style,{left:r.left+'px',top:(r.bottom+4)+'px',width:Math.max(r.width,280)+'px'});pickEl.hidden=false}
+function pickPut(i){const x=pickL[i];if(!x||!pickIn)return;pickIn.value=x.p.ffId;const inp=pickIn;pickHide();inp.dispatchEvent(new Event('change',{bubbles:true}));inp.focus()}
+document.addEventListener('input',e=>{const t=e.target;if(t.matches&&t.matches('[data-pick]'))pickShow(t)},true);
+document.addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('[data-pick]')&&t.value.trim())pickShow(t)});
+document.addEventListener('focusout',e=>{if(e.target===pickIn)setTimeout(()=>{if(document.activeElement!==pickIn)pickHide()},120)});
+document.addEventListener('keydown',e=>{if(!pickIn||!pickEl||pickEl.hidden||e.target!==pickIn||!pickL.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();pickI=(pickI+(e.key==='ArrowDown'?1:-1)+pickL.length)%pickL.length;[...pickEl.children].forEach((c,i)=>c.classList.toggle('on',i===pickI))}
+  else if(e.key==='Enter'&&!/^\d{10}$/.test(pickIn.value.trim())){e.preventDefault();pickPut(pickI)}else if(e.key==='Escape')pickHide()},true);
+window.addEventListener('scroll',()=>{if(pickIn&&pickEl&&!pickEl.hidden){const r=pickIn.getBoundingClientRect();pickEl.style.top=(r.bottom+4)+'px';pickEl.style.left=r.left+'px'}},true);
+
 function adminView(){const rows=Object.entries(S.clans),e=aEdit&&S.clans[aEdit]?aEditForm(aEdit):'';
-  return`${e}<div class="card"><h2>Монеты игроку</h2><p class="mut">Начислить (или списать минусом) монеты для магазина рамок.</p><form data-f="acoins" class="row"><input name="ffid" inputmode="numeric" placeholder="ID игрока (10 цифр)" required class="grow" aria-label="ID игрока"><input name="amt" type="number" required placeholder="Сколько, напр. 50 или -20" style="max-width:220px" aria-label="Количество монет"><button class="btn">Начислить</button></form><p class="err" data-err></p></div>
+  return`${e}<div class="card"><h2>Монеты игроку</h2><p class="mut">Начислить (или списать минусом) монеты для магазина рамок.</p><form data-f="acoins" class="row"><input name="ffid" data-pick="p" maxlength="50" placeholder="Ник или ID игрока" required class="grow" aria-label="ID игрока" autocomplete="off"><input name="amt" type="number" required placeholder="Сколько, напр. 50 или -20" style="max-width:220px" aria-label="Количество монет"><button class="btn">Начислить</button></form><p class="err" data-err></p></div>
   <div class="card"><h2>Гильдии</h2><p class="mut">Эта вкладка видна только владельцу сайта. Нажми «Изменить», чтобы поменять название, девиз, уровень, лидера, телефон или аватарку.</p>
   ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Гильдия</th><th>Ур.</th><th>Лидер</th><th>Телефон</th><th></th></tr></thead><tbody>${rows.map(([id,k])=>{const L=S.players[k.leader],l=level(id);
   return`<tr><td><div class="who2">${framed(id,'sm')}<span><b class="name">${esc(k.name)}</b><br><span class="mut">ID ${esc(k.gid)}</span></span></div></td><td><span class="lv">${l.n}</span>${l.fixed?' <span class="mut">вручную</span>':''}</td>
@@ -679,9 +701,9 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
       await put('clans/'+myClan(),{name,desc:(d.desc||'').trim()},true);await put('contacts/'+uid,{phone:ph,gid:myClan()});toast('Гильдия обновлена')}
     else if(k==='transfer'){const to=d.to;if(!S.players[to]||clanOf(to)!==myClan())throw'Игрок не найден в составе';
       await put('clans/'+myClan(),{leader:to},true);await put('players/'+to,{role:'leader'},true);await put('players/'+uid,{role:'vice'},true);tab='clan';toast('Лидерство передано')}
-    else if(k==='add'){const ff=digits(d.ffid),hit=pByFf(ff);if(members(myClan()).length>=MAX)throw`Гильдия заполнена: ${MAX}/${MAX}`;if(!hit)throw'Игрок с ID '+ff+' не зарегистрирован на сайте';if(clanOf(hit[0]))throw'Этот игрок уже состоит в гильдии';
+    else if(k==='add'){const hit=pFind(d.ffid),ff=hit?hit[1].ffId:digits(d.ffid);if(members(myClan()).length>=MAX)throw`Гильдия заполнена: ${MAX}/${MAX}`;if(!hit)throw'Игрок с ID '+ff+' не зарегистрирован на сайте';if(clanOf(hit[0]))throw'Этот игрок уже состоит в гильдии';
       await put('players/'+hit[0],{clan:myClan(),role:below(roleOf(uid)).includes(d.role)?d.role:'player'},true);if(S.requests[hit[0]])await del('requests/'+hit[0]);toast(hit[1].nick+' добавлен в состав')}
-    else if(k==='duel'){const hit=pByFf(digits(d.ff));if(!hit)throw'Игрок с таким ID не найден';const o=hit[0];if(o===uid)throw'Нельзя вызвать самого себя';
+    else if(k==='duel'){const hit=pFind(d.ff);if(!hit)throw'Игрок с таким ID не найден';const o=hit[0];if(o===uid)throw'Нельзя вызвать самого себя';
       if(Object.values(S.duels).some(x=>((x.a===uid&&x.b===o)||(x.a===o&&x.b===uid))&&['pending','accepted','reported'].includes(x.status)))throw'С этим игроком уже есть незавершённая дуэль';
       await put('duels/'+nid(),{a:uid,b:o,mode:d.mode,sex:d.sex==='f'?'f':'m',bo:d.bo,when:d.when||'',msg:(d.msg||'').trim().slice(0,120),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов на 1×1 отправлен!');f.reset()}
     else if(k==='war'){if(!canWar())throw'Нет прав';await put('wars/'+nid(),{a:myClan(),b:d.b,mode:d.mode,sex:d.sex==='f'?'f':'m',bo:d.bo,when:d.when||'',msg:(d.msg||'').trim(),status:'pending',by:'',winner:'',ts:Date.now()});toast('Вызов отправлен!')}
@@ -694,7 +716,7 @@ app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.
       if(upd.leader){await put('players/'+nl,{role:'leader'},true);if(S.players[cl.leader])await put('players/'+cl.leader,{role:'vice'},true)}
       if(ph)await put('contacts/'+(upd.leader||cl.leader),{phone:ph,gid:id});
       aEdit='';toast('Гильдия обновлена')}
-    else if(k==='acoins'){if(!owner)throw'Только для администратора';const hit=pByFf(digits(d.ffid)),n=Math.trunc(+d.amt);if(!hit)throw'Игрок с таким ID не найден';if(!n)throw'Введите число монет';
+    else if(k==='acoins'){if(!owner)throw'Только для администратора';const hit=pFind(d.ffid),n=Math.trunc(+d.amt);if(!hit)throw'Игрок с таким ID не найден';if(!n)throw'Введите число монет';
       const id=hit[0];await db.doc('players/'+id).update({bonus:firebase.firestore.FieldValue.increment(n)});toast(`${n>0?'Начислено':'Списано'} ${Math.abs(n)} монет игроку ${S.players[id].nick}`);f.reset()}
     else if(k==='bio'){const bio=(d.bio||'').trim();if(len(bio)>300)throw'Не больше 300 символов';await put('players/'+uid,{bio},true);toast('Профиль сохранён')}
     else if(k==='privacy'){const m=PRIV.some(([x])=>x===d.dmFrom)?d.dmFrom:'staff';await put('players/'+uid,{dmFrom:m,dmFriends:!!d.dmFriends},true);toast('Настройки приватности сохранены')}
