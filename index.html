@@ -425,6 +425,10 @@ tr.mine td{background:rgba(79,157,255,.1)}
 .pwrap.pbg .card{backdrop-filter:none!important;background:rgba(14,10,36,.62)!important}
 .sitem,.rpage{content-visibility:auto;contain-intrinsic-size:auto 230px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition:none!important}}
+.pick{position:fixed;z-index:1500;max-height:340px;overflow-y:auto;background:#1a1542;border:1px solid var(--stripe);box-shadow:0 14px 34px rgba(0,0,0,.6);padding:4px}
+.pick .pi{display:flex;gap:10px;align-items:center;padding:7px 9px;cursor:pointer;border-radius:4px;line-height:1.25}
+.pick .pi:hover,.pick .pi.on{background:rgba(79,157,255,.18)}.pick .pi b{text-transform:none}.pick .pi .dot{margin:0 0 1px 4px}
+.pick .pnone{padding:10px;color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
@@ -460,6 +464,6 @@ tr.mine td{background:rgba(79,157,255,.1)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
